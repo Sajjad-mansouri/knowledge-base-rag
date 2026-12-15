@@ -1,6 +1,8 @@
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,6 +19,16 @@ class Settings(BaseSettings):
 
     environment: Literal["development", "testing", "production"] = "development"
     debug: bool = False
+
+    database_host: str = "127.0.0.1"
+    database_port: int = 5432
+    database_name: str = "knowledge_base"
+    database_user: str = "rag_user"
+    database_password: str = Field(
+        validation_alias=AliasChoices("DATABASE_PASSWORD", "POSTGRES_PASSWORD")
+    )
+
+    storage_root: Path = Path("storage")
 
 
 @lru_cache

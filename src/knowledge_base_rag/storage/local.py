@@ -1,0 +1,45 @@
+import asyncio
+import uuid
+from pathlib import Path
+
+from knowledge_base_rag.core.config import get_settings
+
+
+class LocalStorage:
+    def __init__(self, root: Path | None = None) -> None:
+        self.root = (root or get_settings().storage_root).resolve()
+
+    async def save(self, content: bytes, filename: str) -> Path:
+        suffix = Path(filename).suffix.lower()
+        stored_filename = f"{uuid.uuid4().hex}{suffix}"
+        destination = self.root / stored_filename
+
+        await asyncio.to_thread(self._save_file, destination, content)
+
+        return destination
+
+    async def delete(self, path: Path) -> None:
+        safe_path = self._resolve_storage_path(path)
+        await asyncio.to_thread(self._delete_file, safe_path)
+
+    async def exists(self, path: Path) -> bool:
+        safe_path = self._resolve_storage_path(path)
+        return await asyncio.to_thread(safe_path.is_file)
+
+    def _resolve_storage_path(self, path: Path) -> Path:
+        resolved_path = path.resolve()
+
+        try:
+            resolved_path.relative_to(self.root)
+        except ValueError:
+            raise ValueError("File path is outside the storage root.") from None
+
+        return resolved_path
+
+    def _save_file(self, destination: Path, content: bytes) -> None:
+        self.root.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(content)
+
+    @staticmethod
+    def _delete_file(path: Path) -> None:
+        path.unlink(missing_ok=True)
