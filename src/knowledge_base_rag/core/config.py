@@ -30,6 +30,20 @@ class Settings(BaseSettings):
 
     storage_root: Path = Path("storage")
 
+    max_upload_size_bytes: int = Field(
+        default=20 * 1024 * 1024,
+        gt=0,
+    )
+    max_docx_archive_files: int = Field(
+        default=1000,
+        gt=0,
+    )
+
+    max_docx_uncompressed_size_bytes: int = Field(
+        default=100 * 1024 * 1024,
+        gt=0,
+    )
+
 
 @lru_cache
 def get_settings() -> Settings:

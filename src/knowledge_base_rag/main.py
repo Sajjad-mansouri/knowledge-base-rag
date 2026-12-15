@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from knowledge_base_rag.api.v1.documents import router as documents_router
 from knowledge_base_rag.core.config import get_settings
 
 settings = get_settings()
@@ -9,6 +10,11 @@ app = FastAPI(
     description=settings.app_description,
     version=settings.app_version,
     debug=settings.debug,
+)
+
+app.include_router(
+    documents_router,
+    prefix="/api/v1",
 )
 
 

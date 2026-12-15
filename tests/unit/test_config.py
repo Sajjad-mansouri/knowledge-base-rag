@@ -22,6 +22,9 @@ def test_settings_use_default_values(monkeypatch) -> None:
     assert settings.database_user == "rag_user"
 
     assert settings.storage_root == Path("storage")
+    assert settings.max_upload_size_bytes == 20 * 1024 * 1024
+    assert settings.max_docx_archive_files == 1000
+    assert settings.max_docx_uncompressed_size_bytes == 100 * 1024 * 1024
 
 
 def test_settings_load_environment_variables(monkeypatch) -> None:
@@ -35,6 +38,9 @@ def test_settings_load_environment_variables(monkeypatch) -> None:
     monkeypatch.setenv("DATABASE_USER", "test_user")
     monkeypatch.setenv("DATABASE_PASSWORD", "test-password")
     monkeypatch.setenv("STORAGE_ROOT", "/tmp/rag-storage")
+    monkeypatch.setenv("MAX_UPLOAD_SIZE_BYTES", "10485760")
+    monkeypatch.setenv("MAX_DOCX_ARCHIVE_FILES", "500")
+    monkeypatch.setenv("MAX_DOCX_UNCOMPRESSED_SIZE_BYTES", "52428800")
 
     settings = Settings(_env_file=None)
 
@@ -49,10 +55,56 @@ def test_settings_load_environment_variables(monkeypatch) -> None:
     assert settings.database_password == "test-password"
 
     assert settings.storage_root == Path("/tmp/rag-storage")
+    assert settings.max_upload_size_bytes == 10 * 1024 * 1024
+    assert settings.max_docx_archive_files == 500
+    assert settings.max_docx_uncompressed_size_bytes == 50 * 1024 * 1024
 
 
 def test_settings_require_database_password(monkeypatch) -> None:
     monkeypatch.delenv("DATABASE_PASSWORD", raising=False)
+    monkeypatch.delenv("POSTGRES_PASSWORD", raising=False)
 
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
+
+
+@pytest.mark.parametrize("invalid_size", [0, -1, -1024])
+def test_settings_reject_invalid_upload_size(
+    monkeypatch,
+    invalid_size: int,
+) -> None:
+    monkeypatch.setenv("DATABASE_PASSWORD", "test-password")
+
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            max_upload_size_bytes=invalid_size,
+        )
+
+
+@pytest.mark.parametrize("invalid_count", [0, -1, -100])
+def test_settings_reject_invalid_docx_archive_file_count(
+    monkeypatch,
+    invalid_count: int,
+) -> None:
+    monkeypatch.setenv("DATABASE_PASSWORD", "test-password")
+
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            max_docx_archive_files=invalid_count,
+        )
+
+
+@pytest.mark.parametrize("invalid_size", [0, -1, -1024])
+def test_settings_reject_invalid_docx_uncompressed_size(
+    monkeypatch,
+    invalid_size: int,
+) -> None:
+    monkeypatch.setenv("DATABASE_PASSWORD", "test-password")
+
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            max_docx_uncompressed_size_bytes=invalid_size,
+        )
