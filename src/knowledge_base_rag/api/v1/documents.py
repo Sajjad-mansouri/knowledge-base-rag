@@ -1,9 +1,19 @@
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
-from knowledge_base_rag.api.dependencies import get_document_service
+from knowledge_base_rag.api.dependencies import (
+    get_document_processing_service,
+    get_document_service,
+)
 from knowledge_base_rag.core.config import get_settings
+from knowledge_base_rag.documents.processing_service import (
+    DocumentNotFoundError,
+    DocumentProcessingConflictError,
+    DocumentProcessingError,
+    DocumentProcessingService,
+)
 from knowledge_base_rag.documents.schemas import DocumentResponse
 from knowledge_base_rag.documents.service import DocumentService
 from knowledge_base_rag.documents.validator import (
@@ -57,6 +67,42 @@ async def upload_document(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
+        ) from exc
+
+    return DocumentResponse.model_validate(document)
+
+
+@router.post(
+    "/{document_id}/process",
+    response_model=DocumentResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def process_document(
+    document_id: UUID,
+    service: Annotated[
+        DocumentProcessingService,
+        Depends(get_document_processing_service),
+    ],
+) -> DocumentResponse:
+    try:
+        document = await service.process_document(document_id)
+
+    except DocumentNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found.",
+        ) from exc
+
+    except DocumentProcessingConflictError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Document cannot be processed in its current state.",
+        ) from exc
+
+    except DocumentProcessingError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Document processing failed.",
         ) from exc
 
     return DocumentResponse.model_validate(document)
