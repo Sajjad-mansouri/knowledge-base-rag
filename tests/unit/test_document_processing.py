@@ -1,77 +1,74 @@
-from collections.abc import Sequence
+from io import BytesIO
 from unittest.mock import Mock
 
 import pytest
 from docx import Document as DocxDocument
 
 from knowledge_base_rag.documents import extraction
-from knowledge_base_rag.documents.chunking import Tokenizer
 from knowledge_base_rag.documents.extraction import (
     DocumentExtractionError,
 )
 from knowledge_base_rag.documents.processing import process_document
 
 
-class WhitespaceTokenizer:
-    """Deterministic tokenizer for testing the processing pipeline."""
+class FakeTokenCounter:
+    """Deterministic asynchronous token counter for testing."""
 
-    def encode(self, text: str) -> list[int]:
-        return list(range(len(text.split())))
-
-    def decode(self, tokens: Sequence[int]) -> str:
-        return " ".join(f"token-{token}" for token in tokens)
+    async def count_tokens(self, text: str) -> int:
+        return len(text.split())
 
 
 @pytest.fixture
-def tokenizer() -> Tokenizer:
-    return WhitespaceTokenizer()
+def token_counter() -> FakeTokenCounter:
+    return FakeTokenCounter()
 
 
 def create_docx() -> bytes:
-    import io
-
     document = DocxDocument()
     document.add_paragraph("First paragraph")
     document.add_paragraph("Second paragraph")
 
-    buffer = io.BytesIO()
+    buffer = BytesIO()
     document.save(buffer)
 
     return buffer.getvalue()
 
 
-def test_process_document_rejects_unsupported_extension(
-    tokenizer: Tokenizer,
+@pytest.mark.asyncio
+async def test_process_document_rejects_unsupported_extension(
+    token_counter: FakeTokenCounter,
 ) -> None:
     with pytest.raises(
         DocumentExtractionError,
         match="Only PDF and DOCX files are supported.",
     ):
-        process_document(
+        await process_document(
             content=b"content",
             filename="sample.txt",
-            tokenizer=tokenizer,
+            token_counter=token_counter,
         )
 
 
-def test_process_document_rejects_corrupted_pdf(
-    tokenizer: Tokenizer,
+@pytest.mark.asyncio
+async def test_process_document_rejects_corrupted_pdf(
+    token_counter: FakeTokenCounter,
 ) -> None:
     with pytest.raises(DocumentExtractionError):
-        process_document(
+        await process_document(
             content=b"not-a-pdf",
             filename="sample.pdf",
-            tokenizer=tokenizer,
+            token_counter=token_counter,
         )
 
 
-def test_process_document_processes_docx(
-    tokenizer: Tokenizer,
+@pytest.mark.asyncio
+async def test_process_document_processes_docx(
+    token_counter: FakeTokenCounter,
 ) -> None:
-    chunks = process_document(
+    chunks = await process_document(
         content=create_docx(),
         filename="sample.docx",
-        tokenizer=tokenizer,
+        token_counter=token_counter,
         chunk_size=10,
         chunk_overlap=0,
     )
@@ -80,11 +77,13 @@ def test_process_document_processes_docx(
     assert chunks[0].chunk_index == 0
     assert chunks[0].page_number is None
     assert chunks[0].token_count == 4
-    assert chunks[0].content == ("token-0 token-1 token-2 token-3")
+    assert "First paragraph" in chunks[0].content
+    assert "Second paragraph" in chunks[0].content
 
 
-def test_process_document_preserves_pdf_page_numbers(
-    tokenizer: Tokenizer,
+@pytest.mark.asyncio
+async def test_process_document_preserves_pdf_page_numbers(
+    token_counter: FakeTokenCounter,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     first_page = Mock()
@@ -103,10 +102,10 @@ def test_process_document_preserves_pdf_page_numbers(
         lambda *args, **kwargs: reader,
     )
 
-    chunks = process_document(
+    chunks = await process_document(
         content=b"mock-pdf",
         filename="sample.pdf",
-        tokenizer=tokenizer,
+        token_counter=token_counter,
         chunk_size=10,
         chunk_overlap=0,
     )
@@ -114,23 +113,22 @@ def test_process_document_preserves_pdf_page_numbers(
     assert len(chunks) == 2
     assert [chunk.page_number for chunk in chunks] == [1, 2]
     assert [chunk.chunk_index for chunk in chunks] == [0, 1]
-    assert chunks[0].content == "token-0 token-1 token-2"
-    assert chunks[1].content == "token-0 token-1 token-2"
+    assert chunks[0].content == "First page content"
+    assert chunks[1].content == "Second page content"
 
 
-def test_process_document_handles_empty_docx(
-    tokenizer: Tokenizer,
+@pytest.mark.asyncio
+async def test_process_document_handles_empty_docx(
+    token_counter: FakeTokenCounter,
 ) -> None:
-    from io import BytesIO
-
     document = DocxDocument()
     buffer = BytesIO()
     document.save(buffer)
 
-    chunks = process_document(
+    chunks = await process_document(
         content=buffer.getvalue(),
         filename="empty.docx",
-        tokenizer=tokenizer,
+        token_counter=token_counter,
     )
 
     assert chunks == ()

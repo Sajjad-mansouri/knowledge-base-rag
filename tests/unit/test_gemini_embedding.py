@@ -8,13 +8,23 @@ from knowledge_base_rag.embeddings import gemini
 
 
 class FakeGeminiClient:
-    def __init__(self, response=None, error=None) -> None:
+    def __init__(
+        self,
+        response=None,
+        error=None,
+        token_response=None,
+        token_error=None,
+    ) -> None:
         self.aio = SimpleNamespace(
             models=SimpleNamespace(
                 embed_content=AsyncMock(
                     return_value=response,
                     side_effect=error,
-                )
+                ),
+                count_tokens=AsyncMock(
+                    return_value=token_response,
+                    side_effect=token_error,
+                ),
             ),
             aclose=AsyncMock(),
         )
@@ -157,3 +167,66 @@ def test_provider_requires_api_key(monkeypatch) -> None:
         match="not configured",
     ):
         gemini.GeminiEmbeddingProvider()
+
+
+def test_count_tokens_returns_total_tokens(monkeypatch) -> None:
+    response = SimpleNamespace(total_tokens=42)
+    client = FakeGeminiClient(token_response=response)
+    monkeypatch.setattr(gemini.genai, "Client", lambda **kwargs: client)
+
+    provider = gemini.GeminiEmbeddingProvider(api_key=SecretStr("test-api-key"))
+
+    import asyncio
+
+    result = asyncio.run(provider.count_tokens("What is RAG?"))
+
+    assert result == 42
+    client.aio.models.count_tokens.assert_awaited_once_with(
+        model=gemini.MODEL_NAME,
+        contents="What is RAG?",
+    )
+
+
+def test_count_tokens_rejects_empty_text(fake_client) -> None:
+    provider = gemini.GeminiEmbeddingProvider(api_key=SecretStr("test-api-key"))
+
+    import asyncio
+
+    with pytest.raises(ValueError, match="must not be empty"):
+        asyncio.run(provider.count_tokens("  "))
+
+    fake_client.aio.models.count_tokens.assert_not_awaited()
+
+
+@pytest.mark.parametrize("total_tokens", [None, -1])
+def test_count_tokens_rejects_invalid_count(
+    monkeypatch,
+    total_tokens,
+) -> None:
+    client = FakeGeminiClient(token_response=SimpleNamespace(total_tokens=total_tokens))
+    monkeypatch.setattr(gemini.genai, "Client", lambda **kwargs: client)
+
+    provider = gemini.GeminiEmbeddingProvider(api_key=SecretStr("test-api-key"))
+
+    import asyncio
+
+    with pytest.raises(
+        gemini.GeminiEmbeddingError,
+        match="invalid token count",
+    ):
+        asyncio.run(provider.count_tokens("Some text"))
+
+
+def test_count_tokens_wraps_api_errors(monkeypatch) -> None:
+    client = FakeGeminiClient(token_error=RuntimeError("API failure"))
+    monkeypatch.setattr(gemini.genai, "Client", lambda **kwargs: client)
+
+    provider = gemini.GeminiEmbeddingProvider(api_key=SecretStr("test-api-key"))
+
+    import asyncio
+
+    with pytest.raises(
+        gemini.GeminiEmbeddingError,
+        match="token counting request failed",
+    ):
+        asyncio.run(provider.count_tokens("Some text"))

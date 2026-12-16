@@ -18,3 +18,11 @@ class EmbeddingProvider(Protocol):
     ) -> list[float]:
         """Generate an embedding for a single query."""
         ...
+
+
+class TokenCounter(Protocol):
+    """Interface for counting model-specific input tokens."""
+
+    async def count_tokens(self, text: str) -> int:
+        """Return the number of tokens in the given text."""
+        ...

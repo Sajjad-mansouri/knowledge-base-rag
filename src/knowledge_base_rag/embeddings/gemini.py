@@ -6,6 +6,7 @@ from google.genai import types
 from pydantic import SecretStr
 
 from knowledge_base_rag.core.config import get_settings
+from knowledge_base_rag.embeddings.base import TokenCounter
 
 MODEL_NAME = "gemini-embedding-001"
 EMBEDDING_DIMENSIONS = 1536
@@ -15,7 +16,7 @@ class GeminiEmbeddingError(Exception):
     """Raised when Gemini embedding generation fails."""
 
 
-class GeminiEmbeddingProvider:
+class GeminiEmbeddingProvider(TokenCounter):
     """Generate normalized embeddings using the Gemini API."""
 
     def __init__(
@@ -31,6 +32,23 @@ class GeminiEmbeddingProvider:
         self._client = genai.Client(
             api_key=api_key.get_secret_value(),
         )
+
+    async def count_tokens(self, text: str) -> int:
+        if not text.strip():
+            raise ValueError("Text must not be empty.")
+
+        try:
+            response = await self._client.aio.models.count_tokens(
+                model=MODEL_NAME,
+                contents=text,
+            )
+        except Exception as exc:
+            raise GeminiEmbeddingError("Gemini token counting request failed.") from exc
+
+        if response.total_tokens is None or response.total_tokens < 0:
+            raise GeminiEmbeddingError("Gemini returned an invalid token count.")
+
+        return response.total_tokens
 
     async def embed_documents(
         self,
