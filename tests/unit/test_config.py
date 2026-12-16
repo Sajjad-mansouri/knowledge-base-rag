@@ -8,7 +8,7 @@ from knowledge_base_rag.core.config import Settings
 
 def test_settings_use_default_values(monkeypatch) -> None:
     monkeypatch.setenv("DATABASE_PASSWORD", "test-password")
-
+    monkeypatch.delenv("DATABASE_NAME", raising=False)
     settings = Settings(_env_file=None)
 
     assert settings.app_name == "Knowledge Base RAG API"
