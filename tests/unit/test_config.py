@@ -108,3 +108,23 @@ def test_settings_reject_invalid_docx_uncompressed_size(
             _env_file=None,
             max_docx_uncompressed_size_bytes=invalid_size,
         )
+
+
+def test_gemini_api_key_is_optional(monkeypatch) -> None:
+    monkeypatch.setenv("DATABASE_PASSWORD", "test-password")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.gemini_api_key is None
+
+
+def test_settings_load_gemini_api_key(monkeypatch) -> None:
+    monkeypatch.setenv("DATABASE_PASSWORD", "test-password")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-api-key")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.gemini_api_key is not None
+    assert settings.gemini_api_key.get_secret_value() == "test-api-key"
+    assert "test-api-key" not in repr(settings.gemini_api_key)

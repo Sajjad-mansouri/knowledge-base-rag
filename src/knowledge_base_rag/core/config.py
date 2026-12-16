@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +19,7 @@ class Settings(BaseSettings):
 
     environment: Literal["development", "testing", "production"] = "development"
     debug: bool = False
+    gemini_api_key: SecretStr | None = None
 
     database_host: str = "127.0.0.1"
     database_port: int = 5432
