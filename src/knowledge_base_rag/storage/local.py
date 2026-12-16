@@ -18,6 +18,10 @@ class LocalStorage:
 
         return destination
 
+    async def read(self, path: Path) -> bytes:
+        safe_path = self._resolve_storage_path(path)
+        return await asyncio.to_thread(safe_path.read_bytes)
+
     async def delete(self, path: Path) -> None:
         safe_path = self._resolve_storage_path(path)
         await asyncio.to_thread(self._delete_file, safe_path)

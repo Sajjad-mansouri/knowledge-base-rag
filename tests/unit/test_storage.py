@@ -95,3 +95,39 @@ async def test_exists_rejects_path_outside_storage_root(
 
     with pytest.raises(ValueError, match="outside the storage root"):
         await storage.exists(external_file)
+
+
+@pytest.mark.asyncio
+async def test_read_returns_file_content(
+    storage: LocalStorage,
+) -> None:
+    content = b"test document content"
+    path = await storage.save(content, "document.pdf")
+
+    result = await storage.read(path)
+
+    assert result == content
+
+
+@pytest.mark.asyncio
+async def test_read_missing_file_raises_file_not_found(
+    storage: LocalStorage,
+) -> None:
+    missing_path = storage.root / "missing.pdf"
+
+    with pytest.raises(FileNotFoundError):
+        await storage.read(missing_path)
+
+
+@pytest.mark.asyncio
+async def test_read_rejects_path_outside_storage_root(
+    storage: LocalStorage,
+    tmp_path: Path,
+) -> None:
+    external_file = tmp_path / "external.txt"
+    external_file.write_bytes(b"important data")
+
+    with pytest.raises(ValueError, match="outside the storage root"):
+        await storage.read(external_file)
+
+    assert external_file.is_file()

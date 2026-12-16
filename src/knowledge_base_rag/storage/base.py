@@ -14,3 +14,7 @@ class Storage(Protocol):
     async def exists(self, path: Path) -> bool:
         """Check whether a stored file exists."""
         ...
+
+    async def read(self, path: Path) -> bytes:
+        """Read a stored file."""
+        ...
