@@ -6,19 +6,31 @@ from fastapi import FastAPI
 from knowledge_base_rag.api.v1.documents import router as documents_router
 from knowledge_base_rag.core.config import get_settings
 from knowledge_base_rag.embeddings.gemini import GeminiEmbeddingProvider
+from knowledge_base_rag.generation.gemini import GeminiGenerationProvider
 
 settings = get_settings()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    provider = GeminiEmbeddingProvider()
-    app.state.embedding_provider = provider
+    embedding_provider = GeminiEmbeddingProvider()
+
+    try:
+        generation_provider = GeminiGenerationProvider()
+    except Exception:
+        await embedding_provider.close()
+        raise
+
+    app.state.embedding_provider = embedding_provider
+    app.state.generation_provider = generation_provider
 
     try:
         yield
     finally:
-        await provider.close()
+        try:
+            await generation_provider.close()
+        finally:
+            await embedding_provider.close()
 
 
 app = FastAPI(

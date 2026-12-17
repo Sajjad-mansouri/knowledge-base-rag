@@ -11,36 +11,78 @@ class FakeEmbeddingProvider:
         self.close = AsyncMock()
 
 
-def test_lifespan_creates_and_closes_embedding_provider(
+class FakeGenerationProvider:
+    def __init__(self) -> None:
+        self.close = AsyncMock()
+
+
+def test_lifespan_creates_and_closes_both_providers(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    provider = FakeEmbeddingProvider()
+    embedding_provider = FakeEmbeddingProvider()
+    generation_provider = FakeGenerationProvider()
 
     monkeypatch.setattr(
         "knowledge_base_rag.main.GeminiEmbeddingProvider",
-        lambda: provider,
-        raising=False,
+        lambda: embedding_provider,
+    )
+    monkeypatch.setattr(
+        "knowledge_base_rag.main.GeminiGenerationProvider",
+        lambda: generation_provider,
     )
 
     with TestClient(app):
-        assert app.state.embedding_provider is provider
-        provider.close.assert_not_awaited()
+        assert app.state.embedding_provider is embedding_provider
+        assert app.state.generation_provider is generation_provider
 
-    provider.close.assert_awaited_once()
+        embedding_provider.close.assert_not_awaited()
+        generation_provider.close.assert_not_awaited()
+
+    generation_provider.close.assert_awaited_once()
+    embedding_provider.close.assert_awaited_once()
 
 
-def test_lifespan_does_not_start_when_provider_creation_fails(
+def test_lifespan_closes_embedding_provider_when_generation_creation_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def create_provider() -> None:
-        raise RuntimeError("Provider initialization failed.")
+    embedding_provider = FakeEmbeddingProvider()
+
+    def create_generation_provider() -> None:
+        raise RuntimeError("Generation provider initialization failed.")
 
     monkeypatch.setattr(
         "knowledge_base_rag.main.GeminiEmbeddingProvider",
-        create_provider,
-        raising=False,
+        lambda: embedding_provider,
+    )
+    monkeypatch.setattr(
+        "knowledge_base_rag.main.GeminiGenerationProvider",
+        create_generation_provider,
     )
 
-    with pytest.raises(RuntimeError, match="Provider initialization failed"):
+    with pytest.raises(
+        RuntimeError,
+        match="Generation provider initialization failed",
+    ):
+        with TestClient(app):
+            pytest.fail("Application should not start.")
+
+    embedding_provider.close.assert_awaited_once()
+
+
+def test_lifespan_does_not_start_when_embedding_creation_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def create_embedding_provider() -> None:
+        raise RuntimeError("Embedding provider initialization failed.")
+
+    monkeypatch.setattr(
+        "knowledge_base_rag.main.GeminiEmbeddingProvider",
+        create_embedding_provider,
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Embedding provider initialization failed",
+    ):
         with TestClient(app):
             pytest.fail("Application should not start.")
