@@ -3,14 +3,17 @@ from google.genai import types
 from pydantic import SecretStr
 
 from knowledge_base_rag.core.config import get_settings
-from knowledge_base_rag.generation.base import GenerationProvider
+from knowledge_base_rag.generation.base import (
+    GenerationProvider,
+    GenerationTokenCounter,
+)
 
 
 class GeminiGenerationError(Exception):
     """Raised when Gemini text generation fails."""
 
 
-class GeminiGenerationProvider(GenerationProvider):
+class GeminiGenerationProvider(GenerationProvider, GenerationTokenCounter):
     """Generate text responses using the Gemini API."""
 
     def __init__(
@@ -75,6 +78,36 @@ class GeminiGenerationProvider(GenerationProvider):
             raise GeminiGenerationError("Gemini returned an empty response.")
 
         return generated_text
+
+    async def count_tokens(
+        self,
+        *,
+        system_instruction: str,
+        prompt: str,
+    ) -> int:
+        if not system_instruction.strip():
+            raise ValueError("System instruction must not be empty.")
+
+        if not prompt.strip():
+            raise ValueError("Prompt must not be empty.")
+
+        try:
+            response = await self._client.aio.models.count_tokens(
+                model=self._model,
+                contents=prompt,
+                config=types.CountTokensConfig(
+                    system_instruction=system_instruction,
+                ),
+            )
+        except Exception as exc:
+            raise GeminiGenerationError(
+                "Gemini token counting request failed."
+            ) from exc
+
+        if response.total_tokens is None:
+            raise GeminiGenerationError("Gemini returned an invalid token count.")
+
+        return response.total_tokens
 
     async def close(self) -> None:
         """Close the underlying asynchronous Gemini client."""

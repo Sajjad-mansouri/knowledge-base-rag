@@ -9,13 +9,23 @@ from knowledge_base_rag.generation import gemini
 
 
 class FakeGeminiClient:
-    def __init__(self, response=None, error=None) -> None:
+    def __init__(
+        self,
+        response=None,
+        error=None,
+        count_tokens_response=None,
+        count_tokens_error=None,
+    ) -> None:
         self.aio = SimpleNamespace(
             models=SimpleNamespace(
                 generate_content=AsyncMock(
                     return_value=response,
                     side_effect=error,
-                )
+                ),
+                count_tokens=AsyncMock(
+                    return_value=count_tokens_response,
+                    side_effect=count_tokens_error,
+                ),
             ),
             aclose=AsyncMock(),
         )
@@ -150,3 +160,92 @@ def test_close_closes_async_client(fake_client) -> None:
     asyncio.run(provider.close())
 
     fake_client.aio.aclose.assert_awaited_once()
+
+
+def test_count_tokens_returns_count_and_uses_config(
+    monkeypatch,
+    settings,
+) -> None:
+    client = FakeGeminiClient(count_tokens_response=SimpleNamespace(total_tokens=125))
+    monkeypatch.setattr(gemini.genai, "Client", lambda **kwargs: client)
+
+    provider = gemini.GeminiGenerationProvider(api_key=SecretStr("test-api-key"))
+
+    result = asyncio.run(
+        provider.count_tokens(
+            system_instruction="Answer using the supplied context.",
+            prompt="What is RAG?",
+        )
+    )
+
+    assert result == 125
+
+    call = client.aio.models.count_tokens.await_args
+    assert call.kwargs["model"] == settings.gemini_generation_model
+    assert call.kwargs["contents"] == "What is RAG?"
+
+    config = call.kwargs["config"]
+    assert config.system_instruction == "Answer using the supplied context."
+
+
+@pytest.mark.parametrize(
+    ("system_instruction", "prompt"),
+    [
+        ("", "Question"),
+        ("   ", "Question"),
+        ("Instruction", ""),
+        ("Instruction", "   "),
+    ],
+)
+def test_count_tokens_rejects_empty_inputs(
+    fake_client,
+    system_instruction,
+    prompt,
+) -> None:
+    provider = gemini.GeminiGenerationProvider(api_key=SecretStr("test-api-key"))
+
+    with pytest.raises(ValueError, match="must not be empty"):
+        asyncio.run(
+            provider.count_tokens(
+                system_instruction=system_instruction,
+                prompt=prompt,
+            )
+        )
+
+    fake_client.aio.models.count_tokens.assert_not_awaited()
+
+
+def test_gemini_token_counting_errors_are_wrapped(monkeypatch) -> None:
+    client = FakeGeminiClient(count_tokens_error=RuntimeError("API failure"))
+    monkeypatch.setattr(gemini.genai, "Client", lambda **kwargs: client)
+
+    provider = gemini.GeminiGenerationProvider(api_key=SecretStr("test-api-key"))
+
+    with pytest.raises(
+        gemini.GeminiGenerationError,
+        match="token counting request failed",
+    ):
+        asyncio.run(
+            provider.count_tokens(
+                system_instruction="Follow the context.",
+                prompt="Question",
+            )
+        )
+
+
+def test_count_tokens_rejects_missing_token_count(monkeypatch) -> None:
+    client = FakeGeminiClient(count_tokens_response=SimpleNamespace(total_tokens=None))
+    monkeypatch.setattr(gemini.genai, "Client", lambda **kwargs: client)
+
+    provider = gemini.GeminiGenerationProvider(api_key=SecretStr("test-api-key"))
+
+    with pytest.raises(
+        gemini.GeminiGenerationError,
+        match="invalid token count",
+    ):
+        asyncio.run(
+            provider.count_tokens(
+                system_instruction="Follow the context.",
+                prompt="Question",
+            )
+        )

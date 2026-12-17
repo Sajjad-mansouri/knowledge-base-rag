@@ -12,3 +12,16 @@ class GenerationProvider(Protocol):
     ) -> str:
         """Generate a text response using the supplied instructions and prompt."""
         ...
+
+
+class GenerationTokenCounter(Protocol):
+    """Interface for counting tokens using the generation model."""
+
+    async def count_tokens(
+        self,
+        *,
+        system_instruction: str,
+        prompt: str,
+    ) -> int:
+        """Count input tokens, including the system instruction."""
+        ...
