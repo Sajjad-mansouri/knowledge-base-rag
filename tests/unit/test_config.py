@@ -9,6 +9,7 @@ from knowledge_base_rag.core.config import Settings
 def test_settings_use_default_values(monkeypatch) -> None:
     monkeypatch.setenv("DATABASE_PASSWORD", "test-password")
     monkeypatch.delenv("DATABASE_NAME", raising=False)
+    monkeypatch.delenv("GEMINI_GENERATION_MODEL", raising=False)
     settings = Settings(_env_file=None)
 
     assert settings.app_name == "Knowledge Base RAG API"
@@ -25,6 +26,9 @@ def test_settings_use_default_values(monkeypatch) -> None:
     assert settings.max_upload_size_bytes == 20 * 1024 * 1024
     assert settings.max_docx_archive_files == 1000
     assert settings.max_docx_uncompressed_size_bytes == 100 * 1024 * 1024
+    assert settings.gemini_generation_model == "gemini-2.5-flash"
+    assert settings.gemini_generation_temperature == 0.2
+    assert settings.gemini_generation_max_output_tokens == 2048
 
 
 def test_settings_load_environment_variables(monkeypatch) -> None:
@@ -41,7 +45,12 @@ def test_settings_load_environment_variables(monkeypatch) -> None:
     monkeypatch.setenv("MAX_UPLOAD_SIZE_BYTES", "10485760")
     monkeypatch.setenv("MAX_DOCX_ARCHIVE_FILES", "500")
     monkeypatch.setenv("MAX_DOCX_UNCOMPRESSED_SIZE_BYTES", "52428800")
-
+    monkeypatch.setenv(
+        "GEMINI_GENERATION_MODEL",
+        "gemini-test-model",
+    )
+    monkeypatch.setenv("GEMINI_GENERATION_TEMPERATURE", "0.5")
+    monkeypatch.setenv("GEMINI_GENERATION_MAX_OUTPUT_TOKENS", "4096")
     settings = Settings(_env_file=None)
 
     assert settings.app_name == "Test RAG API"
@@ -58,6 +67,10 @@ def test_settings_load_environment_variables(monkeypatch) -> None:
     assert settings.max_upload_size_bytes == 10 * 1024 * 1024
     assert settings.max_docx_archive_files == 500
     assert settings.max_docx_uncompressed_size_bytes == 50 * 1024 * 1024
+    assert settings.gemini_generation_model == "gemini-test-model"
+
+    assert settings.gemini_generation_temperature == 0.5
+    assert settings.gemini_generation_max_output_tokens == 4096
 
 
 def test_settings_require_database_password(monkeypatch) -> None:
@@ -128,3 +141,31 @@ def test_settings_load_gemini_api_key(monkeypatch) -> None:
     assert settings.gemini_api_key is not None
     assert settings.gemini_api_key.get_secret_value() == "test-api-key"
     assert "test-api-key" not in repr(settings.gemini_api_key)
+
+
+@pytest.mark.parametrize("temperature", [-0.1, 2.1])
+def test_settings_reject_invalid_generation_temperature(
+    monkeypatch,
+    temperature: float,
+) -> None:
+    monkeypatch.setenv("DATABASE_PASSWORD", "test-password")
+
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            gemini_generation_temperature=temperature,
+        )
+
+
+@pytest.mark.parametrize("max_tokens", [0, -1])
+def test_settings_reject_invalid_generation_max_output_tokens(
+    monkeypatch,
+    max_tokens: int,
+) -> None:
+    monkeypatch.setenv("DATABASE_PASSWORD", "test-password")
+
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            gemini_generation_max_output_tokens=max_tokens,
+        )

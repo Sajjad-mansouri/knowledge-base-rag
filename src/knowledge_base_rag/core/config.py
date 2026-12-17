@@ -20,7 +20,17 @@ class Settings(BaseSettings):
     environment: Literal["development", "testing", "production"] = "development"
     debug: bool = False
     gemini_api_key: SecretStr | None = None
+    gemini_generation_model: str = "gemini-2.5-flash"
+    gemini_generation_temperature: float = Field(
+        default=0.2,
+        ge=0.0,
+        le=2.0,
+    )
 
+    gemini_generation_max_output_tokens: int = Field(
+        default=2048,
+        gt=0,
+    )
     database_host: str = "127.0.0.1"
     database_port: int = 5432
     database_name: str = "knowledge_base"
