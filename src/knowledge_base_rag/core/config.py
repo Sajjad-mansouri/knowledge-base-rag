@@ -31,6 +31,11 @@ class Settings(BaseSettings):
         default=2048,
         gt=0,
     )
+    rag_max_context_tokens: int = Field(
+        default=8000,
+        gt=0,
+    )
+
     database_host: str = "127.0.0.1"
     database_port: int = 5432
     database_name: str = "knowledge_base"

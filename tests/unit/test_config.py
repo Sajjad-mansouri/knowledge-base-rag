@@ -10,6 +10,7 @@ def test_settings_use_default_values(monkeypatch) -> None:
     monkeypatch.setenv("DATABASE_PASSWORD", "test-password")
     monkeypatch.delenv("DATABASE_NAME", raising=False)
     monkeypatch.delenv("GEMINI_GENERATION_MODEL", raising=False)
+    monkeypatch.delenv("RAG_MAX_CONTEXT_TOKENS", raising=False)
     settings = Settings(_env_file=None)
 
     assert settings.app_name == "Knowledge Base RAG API"
@@ -29,6 +30,7 @@ def test_settings_use_default_values(monkeypatch) -> None:
     assert settings.gemini_generation_model == "gemini-2.5-flash"
     assert settings.gemini_generation_temperature == 0.2
     assert settings.gemini_generation_max_output_tokens == 2048
+    assert settings.rag_max_context_tokens == 8000
 
 
 def test_settings_load_environment_variables(monkeypatch) -> None:
@@ -51,6 +53,8 @@ def test_settings_load_environment_variables(monkeypatch) -> None:
     )
     monkeypatch.setenv("GEMINI_GENERATION_TEMPERATURE", "0.5")
     monkeypatch.setenv("GEMINI_GENERATION_MAX_OUTPUT_TOKENS", "4096")
+    monkeypatch.setenv("RAG_MAX_CONTEXT_TOKENS", "12000")
+
     settings = Settings(_env_file=None)
 
     assert settings.app_name == "Test RAG API"
@@ -71,6 +75,7 @@ def test_settings_load_environment_variables(monkeypatch) -> None:
 
     assert settings.gemini_generation_temperature == 0.5
     assert settings.gemini_generation_max_output_tokens == 4096
+    assert settings.rag_max_context_tokens == 12000
 
 
 def test_settings_require_database_password(monkeypatch) -> None:
@@ -169,3 +174,15 @@ def test_settings_reject_invalid_generation_max_output_tokens(
             _env_file=None,
             gemini_generation_max_output_tokens=max_tokens,
         )
+
+
+@pytest.mark.parametrize("value", ["0", "-1"])
+def test_settings_reject_invalid_rag_max_context_tokens(
+    monkeypatch: pytest.MonkeyPatch,
+    value: str,
+) -> None:
+    monkeypatch.setenv("DATABASE_PASSWORD", "test-password")
+    monkeypatch.setenv("RAG_MAX_CONTEXT_TOKENS", value)
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
