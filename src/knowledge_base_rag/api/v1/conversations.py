@@ -3,13 +3,19 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
-from knowledge_base_rag.api.dependencies import get_conversation_service
+from knowledge_base_rag.api.dependencies import (
+    get_conversation_service,
+    get_message_service,
+)
+from knowledge_base_rag.conversations.message_service import MessageService
 from knowledge_base_rag.conversations.schemas import (
     ConversationCreate,
     ConversationDocumentAttach,
     ConversationDocumentResponse,
     ConversationResponse,
     ConversationUpdate,
+    MessageCreate,
+    MessageResponse,
 )
 from knowledge_base_rag.conversations.service import (
     ConversationDocumentNotFoundError,
@@ -201,3 +207,53 @@ async def detach_document(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Document is not attached to this conversation.",
         ) from exc
+
+
+@router.post(
+    "/{conversation_id}/messages",
+    response_model=MessageResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_message(
+    conversation_id: UUID,
+    payload: MessageCreate,
+    service: Annotated[
+        MessageService,
+        Depends(get_message_service),
+    ],
+) -> MessageResponse:
+    try:
+        message = await service.create_user_message(
+            conversation_id=conversation_id,
+            content=payload.content,
+        )
+    except ConversationNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found.",
+        ) from exc
+
+    return MessageResponse.model_validate(message)
+
+
+@router.get(
+    "/{conversation_id}/messages",
+    response_model=list[MessageResponse],
+    status_code=status.HTTP_200_OK,
+)
+async def list_messages(
+    conversation_id: UUID,
+    service: Annotated[
+        MessageService,
+        Depends(get_message_service),
+    ],
+) -> list[MessageResponse]:
+    try:
+        messages = await service.list_messages(conversation_id)
+    except ConversationNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found.",
+        ) from exc
+
+    return [MessageResponse.model_validate(message) for message in messages]

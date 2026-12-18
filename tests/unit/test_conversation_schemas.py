@@ -9,6 +9,8 @@ from knowledge_base_rag.conversations.schemas import (
     ConversationDocumentResponse,
     ConversationResponse,
     ConversationUpdate,
+    MessageCreate,
+    MessageResponse,
 )
 
 
@@ -77,4 +79,47 @@ def test_conversation_document_response_from_attributes() -> None:
     assert schema.file_type == "pdf"
     assert schema.file_size == 1024
     assert schema.status == "ready"
+    assert schema.created_at == now
+
+
+def test_message_create_with_content() -> None:
+    schema = MessageCreate(content="What is RAG?")
+
+    assert schema.content == "What is RAG?"
+
+
+def test_message_create_rejects_empty_content() -> None:
+    with pytest.raises(ValidationError):
+        MessageCreate(content="")
+
+
+def test_message_create_allows_whitespace_only_content() -> None:
+    schema = MessageCreate(content="   ")
+
+    assert schema.content == "   "
+
+
+def test_message_response_from_attributes() -> None:
+    now = datetime.now(UTC)
+    message_id = uuid4()
+    conversation_id = uuid4()
+
+    message = type(
+        "MessageStub",
+        (),
+        {
+            "id": message_id,
+            "conversation_id": conversation_id,
+            "role": "user",
+            "content": "What is RAG?",
+            "created_at": now,
+        },
+    )()
+
+    schema = MessageResponse.model_validate(message)
+
+    assert schema.id == message_id
+    assert schema.conversation_id == conversation_id
+    assert schema.role == "user"
+    assert schema.content == "What is RAG?"
     assert schema.created_at == now

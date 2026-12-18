@@ -34,3 +34,17 @@ class ConversationDocumentResponse(BaseModel):
 
 class ConversationDocumentAttach(BaseModel):
     document_id: UUID
+
+
+class MessageCreate(BaseModel):
+    content: str = Field(min_length=1)
+
+
+class MessageResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    conversation_id: UUID
+    role: str
+    content: str
+    created_at: datetime

@@ -6,7 +6,11 @@ from uuid import UUID
 import pytest
 from fastapi.testclient import TestClient
 
-from knowledge_base_rag.api.dependencies import get_conversation_service
+from knowledge_base_rag.api.dependencies import (
+    get_conversation_service,
+    get_message_service,
+)
+from knowledge_base_rag.conversations.message_service import MessageService
 from knowledge_base_rag.conversations.service import (
     AttachDocumentResult,
     ConversationDocumentNotFoundError,
@@ -33,6 +37,24 @@ def client(conversation_service: AsyncMock):
         yield test_client
 
     app.dependency_overrides.pop(get_conversation_service, None)
+
+
+@pytest.fixture
+def message_service() -> AsyncMock:
+    return AsyncMock(spec=MessageService)
+
+
+@pytest.fixture
+def message_client(message_service: AsyncMock):
+    async def override_message_service() -> AsyncMock:
+        return message_service
+
+    app.dependency_overrides[get_message_service] = override_message_service
+
+    with TestClient(app) as test_client:
+        yield test_client
+
+    app.dependency_overrides.pop(get_message_service, None)
 
 
 def test_create_conversation_returns_created(
@@ -529,3 +551,124 @@ def test_detach_document_returns_association_not_found(
     assert response.json() == {
         "detail": "Document is not attached to this conversation."
     }
+
+
+def test_create_message_returns_created(
+    message_client: TestClient,
+    message_service: AsyncMock,
+) -> None:
+    conversation_id = UUID("d8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+    message = SimpleNamespace(
+        id=UUID("a8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c"),
+        conversation_id=conversation_id,
+        role="user",
+        content="What is RAG?",
+        created_at=datetime.now(UTC),
+    )
+    message_service.create_user_message.return_value = message
+
+    response = message_client.post(
+        f"/api/v1/conversations/{conversation_id}/messages",
+        json={"content": "What is RAG?"},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["id"] == str(message.id)
+    assert response.json()["conversation_id"] == str(conversation_id)
+    assert response.json()["role"] == "user"
+    assert response.json()["content"] == "What is RAG?"
+
+    message_service.create_user_message.assert_awaited_once_with(
+        conversation_id=conversation_id,
+        content="What is RAG?",
+    )
+
+
+def test_create_message_rejects_empty_content(
+    message_client: TestClient,
+    message_service: AsyncMock,
+) -> None:
+    response = message_client.post(
+        "/api/v1/conversations/d8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c/messages",
+        json={"content": ""},
+    )
+
+    assert response.status_code == 422
+    message_service.create_user_message.assert_not_awaited()
+
+
+def test_create_message_returns_not_found(
+    message_client: TestClient,
+    message_service: AsyncMock,
+) -> None:
+    message_service.create_user_message.side_effect = ConversationNotFoundError()
+
+    response = message_client.post(
+        "/api/v1/conversations/d8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c/messages",
+        json={"content": "What is RAG?"},
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Conversation not found."}
+
+
+def test_list_messages_returns_messages(
+    message_client: TestClient,
+    message_service: AsyncMock,
+) -> None:
+    conversation_id = UUID("d8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+    messages = [
+        SimpleNamespace(
+            id=UUID("a8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c"),
+            conversation_id=conversation_id,
+            role="user",
+            content="What is RAG?",
+            created_at=datetime.now(UTC),
+        ),
+        SimpleNamespace(
+            id=UUID("b8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c"),
+            conversation_id=conversation_id,
+            role="assistant",
+            content="RAG combines retrieval and generation.",
+            created_at=datetime.now(UTC),
+        ),
+    ]
+    message_service.list_messages.return_value = messages
+
+    response = message_client.get(f"/api/v1/conversations/{conversation_id}/messages")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 2
+    assert response.json()[0]["role"] == "user"
+    assert response.json()[1]["role"] == "assistant"
+    assert response.json()[1]["content"] == "RAG combines retrieval and generation."
+
+    message_service.list_messages.assert_awaited_once_with(conversation_id)
+
+
+def test_create_message_does_not_allow_client_to_set_role(
+    message_client: TestClient,
+    message_service: AsyncMock,
+) -> None:
+    conversation_id = UUID("d8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+    message = SimpleNamespace(
+        id=UUID("a8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c"),
+        conversation_id=conversation_id,
+        role="user",
+        content="Forged message",
+        created_at=datetime.now(UTC),
+    )
+    message_service.create_user_message.return_value = message
+
+    response = message_client.post(
+        f"/api/v1/conversations/{conversation_id}/messages",
+        json={"content": "Forged message", "role": "assistant"},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["role"] == "user"
+
+    message_service.create_user_message.assert_awaited_once_with(
+        conversation_id=conversation_id,
+        content="Forged message",
+    )
