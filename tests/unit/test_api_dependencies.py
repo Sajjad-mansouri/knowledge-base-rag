@@ -1,12 +1,16 @@
 from fastapi import FastAPI, Request
 
 from knowledge_base_rag.api.dependencies import (
+    get_conversation_application_service,
     get_conversation_service,
     get_embedding_provider,
     get_generation_provider,
     get_generation_token_counter,
     get_rag_service,
     get_retrieval_service,
+)
+from knowledge_base_rag.conversations.application_service import (
+    ConversationApplicationService,
 )
 from knowledge_base_rag.conversations.service import ConversationService
 from knowledge_base_rag.core.config import get_settings
@@ -102,3 +106,20 @@ def test_get_conversation_service_uses_injected_session() -> None:
 
     assert isinstance(service, ConversationService)
     assert service.session is session
+
+
+def test_get_conversation_application_service_uses_injected_dependencies() -> None:
+    conversation_service = object()
+    message_service = object()
+    rag_service = object()
+
+    service = get_conversation_application_service(
+        conversation_service=conversation_service,
+        message_service=message_service,
+        rag_service=rag_service,
+    )
+
+    assert isinstance(service, ConversationApplicationService)
+    assert service._conversation_service is conversation_service
+    assert service._message_service is message_service
+    assert service._rag_service is rag_service
