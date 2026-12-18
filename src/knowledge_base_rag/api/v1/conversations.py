@@ -1,0 +1,148 @@
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+
+from knowledge_base_rag.api.dependencies import get_conversation_service
+from knowledge_base_rag.conversations.schemas import (
+    ConversationCreate,
+    ConversationDocumentAttach,
+    ConversationDocumentResponse,
+    ConversationResponse,
+    ConversationUpdate,
+)
+from knowledge_base_rag.conversations.service import (
+    ConversationNotFoundError,
+    ConversationService,
+    DocumentNotFoundError,
+)
+
+router = APIRouter(prefix="/conversations", tags=["Conversations"])
+
+
+@router.post(
+    "",
+    response_model=ConversationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_conversation(
+    payload: ConversationCreate,
+    service: Annotated[
+        ConversationService,
+        Depends(get_conversation_service),
+    ],
+) -> ConversationResponse:
+    conversation = await service.create_conversation(title=payload.title)
+
+    return ConversationResponse.model_validate(conversation)
+
+
+@router.get(
+    "",
+    response_model=list[ConversationResponse],
+    status_code=status.HTTP_200_OK,
+)
+async def list_conversations(
+    service: Annotated[
+        ConversationService,
+        Depends(get_conversation_service),
+    ],
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> list[ConversationResponse]:
+    conversations = await service.list_conversations(
+        limit=limit,
+        offset=offset,
+    )
+
+    return [
+        ConversationResponse.model_validate(conversation)
+        for conversation in conversations
+    ]
+
+
+@router.get(
+    "/{conversation_id}",
+    response_model=ConversationResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def get_conversation(
+    conversation_id: UUID,
+    service: Annotated[
+        ConversationService,
+        Depends(get_conversation_service),
+    ],
+) -> ConversationResponse:
+    try:
+        conversation = await service.get_conversation(conversation_id)
+    except ConversationNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found.",
+        ) from exc
+
+    return ConversationResponse.model_validate(conversation)
+
+
+@router.patch(
+    "/{conversation_id}",
+    response_model=ConversationResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def update_conversation(
+    conversation_id: UUID,
+    payload: ConversationUpdate,
+    service: Annotated[
+        ConversationService,
+        Depends(get_conversation_service),
+    ],
+) -> ConversationResponse:
+    try:
+        conversation = await service.update_conversation(
+            conversation_id=conversation_id,
+            title=payload.title,
+        )
+    except ConversationNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found.",
+        ) from exc
+
+    return ConversationResponse.model_validate(conversation)
+
+
+@router.post(
+    "/{conversation_id}/documents",
+    response_model=ConversationDocumentResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def attach_document(
+    conversation_id: UUID,
+    payload: ConversationDocumentAttach,
+    response: Response,
+    service: Annotated[
+        ConversationService,
+        Depends(get_conversation_service),
+    ],
+) -> ConversationDocumentResponse:
+    try:
+        result = await service.attach_document(
+            conversation_id=conversation_id,
+            document_id=payload.document_id,
+        )
+    except ConversationNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found.",
+        ) from exc
+    except DocumentNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found.",
+        ) from exc
+
+    response.status_code = (
+        status.HTTP_201_CREATED if result.created else status.HTTP_200_OK
+    )
+
+    return ConversationDocumentResponse.model_validate(result.document)

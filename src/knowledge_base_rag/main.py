@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from knowledge_base_rag.api.v1.conversations import router as conversations_router
 from knowledge_base_rag.api.v1.documents import router as documents_router
 from knowledge_base_rag.core.config import get_settings
 from knowledge_base_rag.embeddings.gemini import GeminiEmbeddingProvider
@@ -43,6 +44,11 @@ app = FastAPI(
 
 app.include_router(
     documents_router,
+    prefix="/api/v1",
+)
+
+app.include_router(
+    conversations_router,
     prefix="/api/v1",
 )
 

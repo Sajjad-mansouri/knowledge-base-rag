@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from knowledge_base_rag.conversations.service import ConversationService
 from knowledge_base_rag.core.config import get_settings
 from knowledge_base_rag.core.database import get_db_session
 from knowledge_base_rag.documents.processing_service import (
@@ -98,3 +99,9 @@ def get_rag_service(
         context_builder=context_builder,
         generation_provider=generation_provider,
     )
+
+
+def get_conversation_service(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> ConversationService:
+    return ConversationService(session=session)

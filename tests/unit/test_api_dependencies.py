@@ -1,12 +1,14 @@
 from fastapi import FastAPI, Request
 
 from knowledge_base_rag.api.dependencies import (
+    get_conversation_service,
     get_embedding_provider,
     get_generation_provider,
     get_generation_token_counter,
     get_rag_service,
     get_retrieval_service,
 )
+from knowledge_base_rag.conversations.service import ConversationService
 from knowledge_base_rag.core.config import get_settings
 from knowledge_base_rag.generation.service import RAGService
 from knowledge_base_rag.retrieval.repository import SQLAlchemyRetrievalRepository
@@ -91,3 +93,12 @@ def test_get_rag_service_uses_injected_dependencies() -> None:
         service._context_builder._max_context_tokens
         == get_settings().rag_max_context_tokens
     )
+
+
+def test_get_conversation_service_uses_injected_session() -> None:
+    session = object()
+
+    service = get_conversation_service(session=session)
+
+    assert isinstance(service, ConversationService)
+    assert service.session is session

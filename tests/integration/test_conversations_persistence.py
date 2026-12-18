@@ -246,3 +246,49 @@ async def test_invalid_message_role_is_rejected(
         await db_session.flush()
 
     await db_session.rollback()
+
+
+@pytest.mark.asyncio
+async def test_attach_document_is_idempotent(
+    db_session: AsyncSession,
+) -> None:
+    from knowledge_base_rag.conversations.service import ConversationService
+
+    document = Document(
+        filename="architecture.pdf",
+        storage_path=f"documents/{uuid.uuid4()}.pdf",
+        file_type="pdf",
+        file_size=1024,
+        checksum="f" * 64,
+        status="uploaded",
+    )
+    conversation = Conversation(title="Architecture Discussion")
+
+    db_session.add_all([document, conversation])
+    await db_session.flush()
+
+    service = ConversationService(session=db_session)
+
+    first_result = await service.attach_document(
+        conversation_id=conversation.id,
+        document_id=document.id,
+    )
+    second_result = await service.attach_document(
+        conversation_id=conversation.id,
+        document_id=document.id,
+    )
+
+    assert first_result.document.id == document.id
+    assert first_result.created is True
+
+    assert second_result.document.id == document.id
+    assert second_result.created is False
+
+    result = await db_session.execute(
+        select(ConversationDocument).where(
+            ConversationDocument.conversation_id == conversation.id,
+            ConversationDocument.document_id == document.id,
+        )
+    )
+
+    assert len(result.scalars().all()) == 1
