@@ -7,7 +7,10 @@ from sqlalchemy.engine import Connection
 from knowledge_base_rag.core.base import Base
 from knowledge_base_rag.core.database import database_url, engine
 from knowledge_base_rag.models.chunk import Chunk  # noqa: F401
+from knowledge_base_rag.models.conversation import Conversation  # noqa: F401
+from knowledge_base_rag.models.conversation_document import ConversationDocument  # noqa: F401
 from knowledge_base_rag.models.document import Document  # noqa: F401
+from knowledge_base_rag.models.message import Message  # noqa: F401
 
 config = context.config
 
