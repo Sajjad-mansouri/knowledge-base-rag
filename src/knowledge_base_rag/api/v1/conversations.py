@@ -12,6 +12,7 @@ from knowledge_base_rag.conversations.schemas import (
     ConversationUpdate,
 )
 from knowledge_base_rag.conversations.service import (
+    ConversationDocumentNotFoundError,
     ConversationNotFoundError,
     ConversationService,
     DocumentNotFoundError,
@@ -146,3 +147,57 @@ async def attach_document(
     )
 
     return ConversationDocumentResponse.model_validate(result.document)
+
+
+@router.get(
+    "/{conversation_id}/documents",
+    response_model=list[ConversationDocumentResponse],
+    status_code=status.HTTP_200_OK,
+)
+async def list_conversation_documents(
+    conversation_id: UUID,
+    service: Annotated[
+        ConversationService,
+        Depends(get_conversation_service),
+    ],
+) -> list[ConversationDocumentResponse]:
+    try:
+        documents = await service.list_documents(conversation_id)
+    except ConversationNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found.",
+        ) from exc
+
+    return [
+        ConversationDocumentResponse.model_validate(document) for document in documents
+    ]
+
+
+@router.delete(
+    "/{conversation_id}/documents/{document_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def detach_document(
+    conversation_id: UUID,
+    document_id: UUID,
+    service: Annotated[
+        ConversationService,
+        Depends(get_conversation_service),
+    ],
+) -> None:
+    try:
+        await service.detach_document(
+            conversation_id=conversation_id,
+            document_id=document_id,
+        )
+    except ConversationNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found.",
+        ) from exc
+    except ConversationDocumentNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document is not attached to this conversation.",
+        ) from exc

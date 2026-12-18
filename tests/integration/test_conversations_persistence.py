@@ -292,3 +292,132 @@ async def test_attach_document_is_idempotent(
     )
 
     assert len(result.scalars().all()) == 1
+
+
+@pytest.mark.asyncio
+async def test_list_conversation_documents_returns_only_attached_documents(
+    db_session: AsyncSession,
+) -> None:
+    from knowledge_base_rag.conversations.service import ConversationService
+
+    first_document = Document(
+        filename="first.pdf",
+        storage_path=f"documents/{uuid.uuid4()}.pdf",
+        file_type="pdf",
+        file_size=1024,
+        checksum="1" * 64,
+    )
+    second_document = Document(
+        filename="second.docx",
+        storage_path=f"documents/{uuid.uuid4()}.docx",
+        file_type="docx",
+        file_size=2048,
+        checksum="2" * 64,
+    )
+    unrelated_document = Document(
+        filename="unrelated.pdf",
+        storage_path=f"documents/{uuid.uuid4()}.pdf",
+        file_type="pdf",
+        file_size=512,
+        checksum="3" * 64,
+    )
+
+    conversation = Conversation(title="Research")
+    another_conversation = Conversation(title="Other research")
+
+    db_session.add_all(
+        [
+            first_document,
+            second_document,
+            unrelated_document,
+            conversation,
+            another_conversation,
+        ]
+    )
+    await db_session.flush()
+
+    db_session.add_all(
+        [
+            ConversationDocument(
+                conversation_id=conversation.id,
+                document_id=first_document.id,
+            ),
+            ConversationDocument(
+                conversation_id=conversation.id,
+                document_id=second_document.id,
+            ),
+            ConversationDocument(
+                conversation_id=another_conversation.id,
+                document_id=unrelated_document.id,
+            ),
+        ]
+    )
+    await db_session.flush()
+
+    service = ConversationService(session=db_session)
+
+    result = await service.list_documents(conversation.id)
+
+    assert {document.id for document in result} == {
+        first_document.id,
+        second_document.id,
+    }
+    assert len(result) == 2
+    assert {document.filename for document in result} == {
+        "first.pdf",
+        "second.docx",
+    }
+
+
+@pytest.mark.asyncio
+async def test_detach_document_removes_only_conversation_association(
+    db_session: AsyncSession,
+) -> None:
+    from knowledge_base_rag.conversations.service import ConversationService
+
+    document = Document(
+        filename="architecture.pdf",
+        storage_path=f"documents/{uuid.uuid4()}.pdf",
+        file_type="pdf",
+        file_size=1024,
+        checksum="a" * 64,
+    )
+    conversation = Conversation(title="Research")
+    another_conversation = Conversation(title="Other research")
+
+    db_session.add_all([document, conversation, another_conversation])
+    await db_session.flush()
+
+    db_session.add_all(
+        [
+            ConversationDocument(
+                conversation_id=conversation.id,
+                document_id=document.id,
+            ),
+            ConversationDocument(
+                conversation_id=another_conversation.id,
+                document_id=document.id,
+            ),
+        ]
+    )
+    await db_session.flush()
+
+    service = ConversationService(session=db_session)
+
+    await service.detach_document(
+        conversation_id=conversation.id,
+        document_id=document.id,
+    )
+
+    remaining_associations = await db_session.scalars(
+        select(ConversationDocument).where(
+            ConversationDocument.document_id == document.id,
+        )
+    )
+    remaining_document = await db_session.get(Document, document.id)
+
+    assert remaining_document is not None
+    assert remaining_document.filename == "architecture.pdf"
+    assert [
+        association.conversation_id for association in remaining_associations.all()
+    ] == [another_conversation.id]

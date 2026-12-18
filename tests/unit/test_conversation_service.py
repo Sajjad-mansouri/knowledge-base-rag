@@ -6,11 +6,13 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from knowledge_base_rag.conversations.service import (
+    ConversationDocumentNotFoundError,
     ConversationNotFoundError,
     ConversationService,
     DocumentNotFoundError,
 )
 from knowledge_base_rag.models.conversation import Conversation
+from knowledge_base_rag.models.conversation_document import ConversationDocument
 from knowledge_base_rag.models.document import Document
 
 
@@ -338,3 +340,123 @@ async def test_attach_document_returns_existing_result(
     assert result.created is False
     session.commit.assert_awaited_once()
     session.rollback.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_list_documents_returns_attached_documents(
+    service: ConversationService,
+    session: AsyncMock,
+    conversation: Conversation,
+    document: Document,
+) -> None:
+    result_mock = MagicMock()
+    result_mock.all.return_value = [document]
+    session.scalars.return_value = result_mock
+
+    result = await service.list_documents(conversation.id)
+
+    assert result == [document]
+    session.get.assert_awaited_once_with(
+        Conversation,
+        conversation.id,
+    )
+    session.scalars.assert_awaited_once()
+
+    statement = session.scalars.await_args.args[0]
+    compiled = str(statement.compile())
+
+    assert "JOIN conversation_documents" in compiled
+    assert "conversation_documents.conversation_id" in compiled
+    assert "ORDER BY conversation_documents.created_at ASC" in compiled
+    assert "documents.id ASC" in compiled
+
+
+@pytest.mark.asyncio
+async def test_list_documents_raises_when_conversation_not_found(
+    service: ConversationService,
+    session: AsyncMock,
+) -> None:
+    session.get.return_value = None
+
+    with pytest.raises(ConversationNotFoundError):
+        await service.list_documents(uuid4())
+
+    session.scalars.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_detach_document_removes_association(
+    service: ConversationService,
+    session: AsyncMock,
+    conversation: Conversation,
+    document: Document,
+) -> None:
+    association = ConversationDocument(
+        conversation_id=conversation.id,
+        document_id=document.id,
+        created_at=datetime.now(UTC),
+    )
+    session.scalar.return_value = association
+
+    result = await service.detach_document(
+        conversation.id,
+        document.id,
+    )
+
+    assert result is None
+    session.get.assert_awaited_once_with(
+        Conversation,
+        conversation.id,
+    )
+    session.scalar.assert_awaited_once()
+    session.delete.assert_awaited_once_with(association)
+    session.commit.assert_awaited_once()
+    session.rollback.assert_not_awaited()
+
+    statement = session.scalar.await_args.args[0]
+    compiled = str(statement.compile())
+
+    assert "conversation_documents.conversation_id" in compiled
+    assert "conversation_documents.document_id" in compiled
+
+
+@pytest.mark.asyncio
+async def test_detach_document_raises_when_association_not_found(
+    service: ConversationService,
+    session: AsyncMock,
+    conversation: Conversation,
+    document: Document,
+) -> None:
+    session.scalar.return_value = None
+
+    with pytest.raises(ConversationDocumentNotFoundError):
+        await service.detach_document(
+            conversation.id,
+            document.id,
+        )
+
+    session.get.assert_awaited_once_with(
+        Conversation,
+        conversation.id,
+    )
+    session.scalar.assert_awaited_once()
+    session.delete.assert_not_awaited()
+    session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_detach_document_raises_when_conversation_not_found(
+    service: ConversationService,
+    session: AsyncMock,
+) -> None:
+    session.get.return_value = None
+
+    with pytest.raises(ConversationNotFoundError):
+        await service.detach_document(
+            uuid4(),
+            uuid4(),
+        )
+
+    session.scalar.assert_not_awaited()
+    session.delete.assert_not_awaited()
+    session.commit.assert_not_awaited()

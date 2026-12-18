@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from knowledge_base_rag.api.dependencies import get_conversation_service
 from knowledge_base_rag.conversations.service import (
     AttachDocumentResult,
+    ConversationDocumentNotFoundError,
     ConversationNotFoundError,
     ConversationService,
     DocumentNotFoundError,
@@ -412,3 +413,119 @@ def test_attach_document_rejects_invalid_document_uuid(
 
     assert response.status_code == 422
     conversation_service.attach_document.assert_not_awaited()
+
+
+def test_list_conversation_documents_returns_documents(
+    client: TestClient,
+    conversation_service: AsyncMock,
+) -> None:
+    conversation_id = UUID("d8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+    documents = [
+        SimpleNamespace(
+            id=UUID("a8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c"),
+            filename="report.pdf",
+            file_type="pdf",
+            file_size=1024,
+            status="ready",
+            created_at=datetime.now(UTC),
+        ),
+        SimpleNamespace(
+            id=UUID("b8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c"),
+            filename="notes.docx",
+            file_type="docx",
+            file_size=2048,
+            status="uploaded",
+            created_at=datetime.now(UTC),
+        ),
+    ]
+    conversation_service.list_documents.return_value = documents
+
+    response = client.get(f"/api/v1/conversations/{conversation_id}/documents")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 2
+    assert response.json()[0]["filename"] == "report.pdf"
+    assert response.json()[1]["filename"] == "notes.docx"
+
+    conversation_service.list_documents.assert_awaited_once_with(conversation_id)
+
+
+def test_list_conversation_documents_returns_empty_list(
+    client: TestClient,
+    conversation_service: AsyncMock,
+) -> None:
+    conversation_id = UUID("d8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+    conversation_service.list_documents.return_value = []
+
+    response = client.get(f"/api/v1/conversations/{conversation_id}/documents")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_list_conversation_documents_returns_not_found(
+    client: TestClient,
+    conversation_service: AsyncMock,
+) -> None:
+    conversation_id = UUID("d8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+    conversation_service.list_documents.side_effect = ConversationNotFoundError()
+
+    response = client.get(f"/api/v1/conversations/{conversation_id}/documents")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Conversation not found."}
+
+
+def test_detach_document_returns_no_content(
+    client: TestClient,
+    conversation_service: AsyncMock,
+) -> None:
+    conversation_id = UUID("d8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+    document_id = UUID("a8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+
+    response = client.delete(
+        f"/api/v1/conversations/{conversation_id}/documents/{document_id}"
+    )
+
+    assert response.status_code == 204
+    assert response.content == b""
+    conversation_service.detach_document.assert_awaited_once_with(
+        conversation_id=conversation_id,
+        document_id=document_id,
+    )
+
+
+def test_detach_document_returns_conversation_not_found(
+    client: TestClient,
+    conversation_service: AsyncMock,
+) -> None:
+    conversation_id = UUID("d8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+    document_id = UUID("a8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+    conversation_service.detach_document.side_effect = ConversationNotFoundError()
+
+    response = client.delete(
+        f"/api/v1/conversations/{conversation_id}/documents/{document_id}"
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Conversation not found."}
+
+
+def test_detach_document_returns_association_not_found(
+    client: TestClient,
+    conversation_service: AsyncMock,
+) -> None:
+    conversation_id = UUID("d8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+    document_id = UUID("a8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+    conversation_service.detach_document.side_effect = (
+        ConversationDocumentNotFoundError()
+    )
+
+    response = client.delete(
+        f"/api/v1/conversations/{conversation_id}/documents/{document_id}"
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "Document is not attached to this conversation."
+    }

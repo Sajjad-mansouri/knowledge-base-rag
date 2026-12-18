@@ -24,6 +24,10 @@ class DocumentNotFoundError(Exception):
     pass
 
 
+class ConversationDocumentNotFoundError(Exception):
+    pass
+
+
 class ConversationService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -118,6 +122,54 @@ class ConversationService:
             document=document,
             created=result.rowcount == 1,
         )
+
+    async def list_documents(
+        self,
+        conversation_id: UUID,
+    ) -> list[Document]:
+        await self.get_conversation(conversation_id)
+
+        statement = (
+            select(Document)
+            .join(
+                ConversationDocument,
+                ConversationDocument.document_id == Document.id,
+            )
+            .where(
+                ConversationDocument.conversation_id == conversation_id,
+            )
+            .order_by(
+                ConversationDocument.created_at.asc(),
+                Document.id.asc(),
+            )
+        )
+
+        result = await self.session.scalars(statement)
+        return list(result.all())
+
+    async def detach_document(
+        self,
+        conversation_id: UUID,
+        document_id: UUID,
+    ) -> None:
+        await self.get_conversation(conversation_id)
+
+        statement = select(ConversationDocument).where(
+            ConversationDocument.conversation_id == conversation_id,
+            ConversationDocument.document_id == document_id,
+        )
+
+        association = await self.session.scalar(statement)
+
+        if association is None:
+            raise ConversationDocumentNotFoundError
+
+        try:
+            await self.session.delete(association)
+            await self.session.commit()
+        except Exception:
+            await self.session.rollback()
+            raise
 
     async def update_conversation(
         self,
