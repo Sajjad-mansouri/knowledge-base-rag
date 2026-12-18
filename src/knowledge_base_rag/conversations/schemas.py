@@ -1,7 +1,9 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from knowledge_base_rag.generation.schemas import SourceReference
 
 
 class ConversationCreate(BaseModel):
@@ -39,6 +41,14 @@ class ConversationDocumentAttach(BaseModel):
 class MessageCreate(BaseModel):
     content: str = Field(min_length=1)
 
+    @field_validator("content")
+    @classmethod
+    def validate_content(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Message content must not be empty.")
+
+        return value
+
 
 class MessageResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -48,3 +58,8 @@ class MessageResponse(BaseModel):
     role: str
     content: str
     created_at: datetime
+
+
+class ConversationChatResponse(BaseModel):
+    message: MessageResponse
+    sources: tuple[SourceReference, ...]

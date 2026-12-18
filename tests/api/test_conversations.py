@@ -7,8 +7,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from knowledge_base_rag.api.dependencies import (
+    get_conversation_application_service,
     get_conversation_service,
     get_message_service,
+)
+from knowledge_base_rag.conversations.application_service import (
+    ConversationAnswer,
+    ConversationApplicationService,
 )
 from knowledge_base_rag.conversations.message_service import MessageService
 from knowledge_base_rag.conversations.service import (
@@ -18,6 +23,8 @@ from knowledge_base_rag.conversations.service import (
     ConversationService,
     DocumentNotFoundError,
 )
+from knowledge_base_rag.generation.schemas import SourceReference
+from knowledge_base_rag.generation.service import RAGError
 from knowledge_base_rag.main import app
 
 
@@ -55,6 +62,31 @@ def message_client(message_service: AsyncMock):
         yield test_client
 
     app.dependency_overrides.pop(get_message_service, None)
+
+
+@pytest.fixture
+def conversation_application_service() -> AsyncMock:
+    return AsyncMock(spec=ConversationApplicationService)
+
+
+@pytest.fixture
+def chat_client(
+    conversation_application_service: AsyncMock,
+):
+    async def override_application_service() -> AsyncMock:
+        return conversation_application_service
+
+    app.dependency_overrides[get_conversation_application_service] = (
+        override_application_service
+    )
+
+    with TestClient(app) as test_client:
+        yield test_client
+
+    app.dependency_overrides.pop(
+        get_conversation_application_service,
+        None,
+    )
 
 
 def test_create_conversation_returns_created(
@@ -672,3 +704,142 @@ def test_create_message_does_not_allow_client_to_set_role(
         conversation_id=conversation_id,
         content="Forged message",
     )
+
+
+def test_chat_returns_assistant_message_and_sources(
+    chat_client: TestClient,
+    conversation_application_service: AsyncMock,
+) -> None:
+    conversation_id = UUID("d8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+    message_id = UUID("a8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+    document_id = UUID("b8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+    chunk_id = UUID("c8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+
+    message = SimpleNamespace(
+        id=message_id,
+        conversation_id=conversation_id,
+        role="assistant",
+        content="RAG combines retrieval and generation.",
+        created_at=datetime.now(UTC),
+    )
+    source = SourceReference(
+        chunk_id=chunk_id,
+        document_id=document_id,
+        filename="architecture.pdf",
+        chunk_index=0,
+        page_number=2,
+        similarity=0.95,
+    )
+    conversation_application_service.answer.return_value = ConversationAnswer(
+        message=message,
+        sources=(source,),
+    )
+
+    response = chat_client.post(
+        f"/api/v1/conversations/{conversation_id}/chat",
+        json={"content": "What is RAG?"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["message"]["id"] == str(message_id)
+    assert response.json()["message"]["role"] == "assistant"
+    assert response.json()["message"]["content"] == message.content
+    assert response.json()["sources"][0]["chunk_id"] == str(chunk_id)
+    conversation_application_service.answer.assert_awaited_once_with(
+        conversation_id=conversation_id,
+        question="What is RAG?",
+    )
+
+
+def test_chat_returns_not_found_for_missing_conversation(
+    chat_client: TestClient,
+    conversation_application_service: AsyncMock,
+) -> None:
+    conversation_id = UUID("d8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+    conversation_application_service.answer.side_effect = ConversationNotFoundError()
+
+    response = chat_client.post(
+        f"/api/v1/conversations/{conversation_id}/chat",
+        json={"content": "What is RAG?"},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Conversation not found."
+    conversation_application_service.answer.assert_awaited_once()
+
+
+def test_chat_returns_service_unavailable_on_rag_error(
+    chat_client: TestClient,
+    conversation_application_service: AsyncMock,
+) -> None:
+    conversation_id = UUID("d8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+    conversation_application_service.answer.side_effect = RAGError(
+        "Answer generation failed."
+    )
+
+    response = chat_client.post(
+        f"/api/v1/conversations/{conversation_id}/chat",
+        json={"content": "What is RAG?"},
+    )
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == ("The AI service is temporarily unavailable.")
+    assert "Answer generation failed." not in response.text
+    conversation_application_service.answer.assert_awaited_once()
+
+
+def test_chat_does_not_allow_client_to_set_message_role(
+    chat_client: TestClient,
+    conversation_application_service: AsyncMock,
+) -> None:
+    conversation_id = UUID("d8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+    message_id = UUID("a8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+
+    message = SimpleNamespace(
+        id=message_id,
+        conversation_id=conversation_id,
+        role="assistant",
+        content="RAG combines retrieval and generation.",
+        created_at=datetime.now(UTC),
+    )
+    conversation_application_service.answer.return_value = ConversationAnswer(
+        message=message,
+        sources=(),
+    )
+
+    response = chat_client.post(
+        f"/api/v1/conversations/{conversation_id}/chat",
+        json={"content": "What is RAG?", "role": "assistant"},
+    )
+
+    assert response.status_code == 200
+    conversation_application_service.answer.assert_awaited_once_with(
+        conversation_id=conversation_id,
+        question="What is RAG?",
+    )
+
+
+def test_chat_rejects_empty_content(
+    chat_client: TestClient,
+    conversation_application_service: AsyncMock,
+) -> None:
+    response = chat_client.post(
+        "/api/v1/conversations/d8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c/chat",
+        json={"content": ""},
+    )
+
+    assert response.status_code == 422
+    conversation_application_service.answer.assert_not_awaited()
+
+
+def test_chat_rejects_whitespace_only_content(
+    chat_client: TestClient,
+    conversation_application_service: AsyncMock,
+) -> None:
+    response = chat_client.post(
+        "/api/v1/conversations/d8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c/chat",
+        json={"content": "   "},
+    )
+
+    assert response.status_code == 422
+    conversation_application_service.answer.assert_not_awaited()

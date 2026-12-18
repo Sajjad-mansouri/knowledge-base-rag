@@ -5,6 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from knowledge_base_rag.conversations.schemas import (
+    ConversationChatResponse,
     ConversationCreate,
     ConversationDocumentResponse,
     ConversationResponse,
@@ -12,6 +13,7 @@ from knowledge_base_rag.conversations.schemas import (
     MessageCreate,
     MessageResponse,
 )
+from knowledge_base_rag.generation.schemas import SourceReference
 
 
 def test_conversation_create_with_title() -> None:
@@ -93,10 +95,20 @@ def test_message_create_rejects_empty_content() -> None:
         MessageCreate(content="")
 
 
-def test_message_create_allows_whitespace_only_content() -> None:
-    schema = MessageCreate(content="   ")
-
-    assert schema.content == "   "
+@pytest.mark.parametrize(
+    "content",
+    [
+        "   ",
+        "\t",
+        "\n",
+        " \t\n ",
+    ],
+)
+def test_message_create_rejects_whitespace_only_content(
+    content: str,
+) -> None:
+    with pytest.raises(ValidationError):
+        MessageCreate(content=content)
 
 
 def test_message_response_from_attributes() -> None:
@@ -123,3 +135,34 @@ def test_message_response_from_attributes() -> None:
     assert schema.role == "user"
     assert schema.content == "What is RAG?"
     assert schema.created_at == now
+
+
+def test_conversation_chat_response() -> None:
+    conversation_id = uuid4()
+    message_id = uuid4()
+    document_id = uuid4()
+
+    message = MessageResponse(
+        id=message_id,
+        conversation_id=conversation_id,
+        role="assistant",
+        content="RAG combines retrieval and generation.",
+        created_at=datetime.now(UTC),
+    )
+
+    source = SourceReference(
+        chunk_id=uuid4(),
+        document_id=document_id,
+        filename="architecture.pdf",
+        chunk_index=0,
+        page_number=2,
+        similarity=0.95,
+    )
+
+    schema = ConversationChatResponse(
+        message=message,
+        sources=(source,),
+    )
+
+    assert schema.message is message
+    assert schema.sources == (source,)

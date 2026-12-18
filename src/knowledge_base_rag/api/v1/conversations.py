@@ -4,11 +4,16 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from knowledge_base_rag.api.dependencies import (
+    get_conversation_application_service,
     get_conversation_service,
     get_message_service,
 )
+from knowledge_base_rag.conversations.application_service import (
+    ConversationApplicationService,
+)
 from knowledge_base_rag.conversations.message_service import MessageService
 from knowledge_base_rag.conversations.schemas import (
+    ConversationChatResponse,
     ConversationCreate,
     ConversationDocumentAttach,
     ConversationDocumentResponse,
@@ -23,6 +28,7 @@ from knowledge_base_rag.conversations.service import (
     ConversationService,
     DocumentNotFoundError,
 )
+from knowledge_base_rag.generation.service import RAGError
 
 router = APIRouter(prefix="/conversations", tags=["Conversations"])
 
@@ -257,3 +263,38 @@ async def list_messages(
         ) from exc
 
     return [MessageResponse.model_validate(message) for message in messages]
+
+
+@router.post(
+    "/{conversation_id}/chat",
+    response_model=ConversationChatResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def chat(
+    conversation_id: UUID,
+    payload: MessageCreate,
+    service: Annotated[
+        ConversationApplicationService,
+        Depends(get_conversation_application_service),
+    ],
+) -> ConversationChatResponse:
+    try:
+        result = await service.answer(
+            conversation_id=conversation_id,
+            question=payload.content,
+        )
+    except ConversationNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found.",
+        ) from exc
+    except RAGError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The AI service is temporarily unavailable.",
+        ) from exc
+
+    return ConversationChatResponse(
+        message=MessageResponse.model_validate(result.message),
+        sources=result.sources,
+    )
