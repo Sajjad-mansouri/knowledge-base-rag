@@ -81,10 +81,10 @@
     },
     {
       "id": "redis_005",
-      "question": "Which PostgreSQL index type is specifically designed for full-text search?",
-      "type": "unanswerable",
-      "expected_sections": [],
-      "expected_documents": []
+      "question": "Which PostgreSQL index type is commonly used for full-text search?",
+      "type": "direct",
+      "expected_sections": ["GIN and GiST Indexes"],
+      "expected_documents": ["postgresql_indexing.md"]
     },
     {
       "id": "redis_006",
@@ -140,6 +140,85 @@
         "Idempotency"
       ],
       "expected_documents": ["distributed_systems.md"]
+    },
+    {
+      "id": "pg_001",
+      "question": "What are the main characteristics of a B-Tree index in PostgreSQL?",
+      "type": "direct",
+      "expected_sections": ["B-Tree Indexes"],
+      "expected_documents": ["postgresql_indexing.md"]
+    },
+    {
+      "id": "pg_002",
+      "question": "When is a composite index useful, and why does column order matter?",
+      "type": "direct",
+      "expected_sections": ["Composite Indexes"],
+      "expected_documents": ["postgresql_indexing.md"]
+    },
+    {
+      "id": "pg_003",
+      "question": "What is a partial index, and when should it be used?",
+      "type": "direct",
+      "expected_sections": ["Partial Indexes"],
+      "expected_documents": ["postgresql_indexing.md"]
+    },
+    {
+      "id": "pg_004",
+      "question": "What is the difference between GIN and GiST indexes?",
+      "type": "direct",
+      "expected_sections": ["GIN and GiST Indexes"],
+      "expected_documents": ["postgresql_indexing.md"]
+    },
+    {
+      "id": "pg_005",
+      "question": "What information does EXPLAIN ANALYZE provide?",
+      "type": "direct",
+      "expected_sections": ["EXPLAIN and EXPLAIN ANALYZE"],
+      "expected_documents": ["postgresql_indexing.md"]
+    },
+    {
+      "id": "pg_006",
+      "question": "What is index selectivity, and how does it affect query planning?",
+      "type": "direct",
+      "expected_sections": ["Index Selectivity and Cardinality"],
+      "expected_documents": ["postgresql_indexing.md"]
+    },
+    {
+      "id": "pg_007",
+      "question": "How do composite indexes and column order influence whether PostgreSQL can use an index for a query?",
+      "type": "multi_hop",
+      "expected_sections": [
+        "Composite Indexes",
+        "Query Execution Plans"
+      ],
+      "expected_documents": ["postgresql_indexing.md"]
+    },
+    {
+      "id": "pg_008",
+      "question": "How do index selectivity and table statistics influence the choice between a sequential scan and an index scan?",
+      "type": "multi_hop",
+      "expected_sections": [
+        "Index Selectivity and Cardinality",
+        "Sequential Scan vs. Index Scan"
+      ],
+      "expected_documents": ["postgresql_indexing.md"]
+    },
+    {
+      "id": "pg_009",
+      "question": "How can EXPLAIN ANALYZE help identify an ineffective index, and what changes might improve the query?",
+      "type": "multi_hop",
+      "expected_sections": [
+        "EXPLAIN and EXPLAIN ANALYZE",
+        "Common Indexing Anti-Patterns"
+      ],
+      "expected_documents": ["postgresql_indexing.md"]
+    },
+    {
+      "id": "pg_010",
+      "question": "How does PostgreSQL's Raft consensus implementation replicate index pages between primary and standby nodes?",
+      "type": "unanswerable",
+      "expected_sections": [],
+      "expected_documents": []
     }
   ]
 }

@@ -72,8 +72,26 @@ def test_load_dataset_reads_actual_evaluation_dataset() -> None:
     dataset = load_dataset()
 
     assert dataset.version == DATASET_VERSION
-    assert len(dataset.questions) == 18
-    assert len({question.id for question in dataset.questions}) == 18
+    assert len(dataset.questions) == 28
+    assert len({question.id for question in dataset.questions}) == 28
+
+    question_types = {question.question_type for question in dataset.questions}
+
+    assert question_types == {"direct", "multi_hop", "unanswerable"}
+
+    assert (
+        sum(question.question_type == "direct" for question in dataset.questions) == 18
+    )
+
+    assert (
+        sum(question.question_type == "multi_hop" for question in dataset.questions)
+        == 7
+    )
+
+    assert (
+        sum(question.question_type == "unanswerable" for question in dataset.questions)
+        == 3
+    )
 
 
 def test_load_dataset_rejects_missing_file(tmp_path: Path) -> None:
