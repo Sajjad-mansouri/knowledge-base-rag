@@ -1,0 +1,145 @@
+
+{
+  "version": 1,
+  "description": "Backend Engineering Retrieval Evaluation Dataset",
+  "questions": [
+    {
+      "id": "db_001",
+      "question": "What are the four ACID properties?",
+      "type": "direct",
+      "expected_sections": ["ACID Properties"],
+      "expected_documents": ["database_transactions.md"]
+    },
+    {
+      "id": "db_002",
+      "question": "What does the Read Committed isolation level guarantee?",
+      "type": "direct",
+      "expected_sections": ["Transaction Isolation Levels"],
+      "expected_documents": ["database_transactions.md"]
+    },
+    {
+      "id": "db_003",
+      "question": "What is a database deadlock?",
+      "type": "direct",
+      "expected_sections": ["Database Deadlocks"],
+      "expected_documents": ["database_transactions.md"]
+    },
+    {
+      "id": "db_004",
+      "question": "How do pessimistic and optimistic locking differ?",
+      "type": "multi_hop",
+      "expected_sections": ["Pessimistic and Optimistic Locking"],
+      "expected_documents": ["database_transactions.md"]
+    },
+    {
+      "id": "db_005",
+      "question": "How can an application safely retry a transaction after a serialization failure or deadlock?",
+      "type": "multi_hop",
+      "expected_sections": [
+        "Database Deadlocks",
+        "Transaction Retry Strategies"
+      ],
+      "expected_documents": ["database_transactions.md"]
+    },
+    {
+      "id": "db_006",
+      "question": "How does the Raft consensus algorithm elect a leader?",
+      "type": "unanswerable",
+      "expected_sections": [],
+      "expected_documents": []
+    },
+    {
+      "id": "redis_001",
+      "question": "How does the cache-aside pattern work?",
+      "type": "direct",
+      "expected_sections": ["Cache-Aside Pattern"],
+      "expected_documents": ["redis_and_caching.md"]
+    },
+    {
+      "id": "redis_002",
+      "question": "What is the purpose of a cache entry's time to live (TTL)?",
+      "type": "direct",
+      "expected_sections": ["Time To Live (TTL)"],
+      "expected_documents": ["redis_and_caching.md"]
+    },
+    {
+      "id": "redis_003",
+      "question": "What is a cache stampede?",
+      "type": "direct",
+      "expected_sections": ["Cache Stampede"],
+      "expected_documents": ["redis_and_caching.md"]
+    },
+    {
+      "id": "redis_004",
+      "question": "How can TTL and cache invalidation work together to keep cached data reasonably fresh?",
+      "type": "multi_hop",
+      "expected_sections": [
+        "Time To Live (TTL)",
+        "Cache Invalidation"
+      ],
+      "expected_documents": ["redis_and_caching.md"]
+    },
+    {
+      "id": "redis_005",
+      "question": "Which PostgreSQL index type is specifically designed for full-text search?",
+      "type": "unanswerable",
+      "expected_sections": [],
+      "expected_documents": []
+    },
+    {
+      "id": "redis_006",
+      "question": "What is the exact monthly price of Redis Cloud Pro in euros?",
+      "type": "unanswerable",
+      "expected_sections": [],
+      "expected_documents": []
+    },
+    {
+      "id": "dist_001",
+      "question": "What is the difference between at-most-once and at-least-once message delivery?",
+      "type": "direct",
+      "expected_sections": ["Message Delivery Guarantees"],
+      "expected_documents": ["distributed_systems.md"]
+    },
+    {
+      "id": "dist_002",
+      "question": "What does idempotency mean in message processing?",
+      "type": "direct",
+      "expected_sections": ["Idempotency"],
+      "expected_documents": ["distributed_systems.md"]
+    },
+    {
+      "id": "dist_003",
+      "question": "What is the purpose of a transactional outbox?",
+      "type": "direct",
+      "expected_sections": ["Transactional Outbox Pattern"],
+      "expected_documents": ["distributed_systems.md"]
+    },
+    {
+      "id": "dist_004",
+      "question": "Why should message consumers be idempotent when a system uses at-least-once delivery?",
+      "type": "multi_hop",
+      "expected_sections": [
+        "Message Delivery Guarantees",
+        "Idempotency"
+      ],
+      "expected_documents": ["distributed_systems.md"]
+    },
+    {
+      "id": "dist_005",
+      "question": "How do exponential backoff and jitter help make retry behavior safer in distributed systems?",
+      "type": "multi_hop",
+      "expected_sections": ["Retry Strategies"],
+      "expected_documents": ["distributed_systems.md"]
+    },
+    {
+      "id": "dist_006",
+      "question": "How does the transactional outbox pattern help prevent message loss, and why should consumers still handle duplicate messages?",
+      "type": "multi_hop",
+      "expected_sections": [
+        "Transactional Outbox Pattern",
+        "Idempotency"
+      ],
+      "expected_documents": ["distributed_systems.md"]
+    }
+  ]
+}
