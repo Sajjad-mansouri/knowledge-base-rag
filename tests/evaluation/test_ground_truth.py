@@ -52,6 +52,30 @@ Second section content.
     )
 
 
+def test_removes_numeric_prefix_from_section_titles() -> None:
+    markdown = """\
+## 1. Database Transactions
+
+Transaction content.
+
+## 2. ACID Properties
+
+ACID content.
+
+## 3. Isolation Levels
+
+Isolation content.
+"""
+
+    sections = extract_sections(markdown)
+
+    assert tuple(section.title for section in sections) == (
+        "Database Transactions",
+        "ACID Properties",
+        "Isolation Levels",
+    )
+
+
 def test_preserves_subsection_content_without_heading_markers() -> None:
     markdown = """\
 ## ACID Properties
@@ -276,7 +300,7 @@ def test_locates_all_sections_in_evaluation_documents(
     spans = locate_section_spans(extracted.full_text, sections)
 
     assert len(spans) == expected_count
-    assert spans[0].start == extracted.full_text.index(spans[0].title)
+    assert extracted.full_text[spans[0].start :].startswith(f"1. {spans[0].title}")
     assert spans[-1].end == len(extracted.full_text)
     assert all(span.start < span.body_start <= span.end for span in spans)
     for current, following in zip(spans, spans[1:], strict=False):
@@ -554,3 +578,49 @@ def test_rejects_chunk_not_found_in_extracted_text() -> None:
             sections=sections,
             chunks=chunks,
         )
+
+
+def test_locates_section_spans_with_numbered_headings() -> None:
+    extracted_text = """\
+Database Transactions and Concurrency
+1. Database Transactions
+Transaction content.
+2. ACID Properties
+ACID content.
+3. Transaction Isolation Levels
+Isolation content.
+"""
+
+    sections = (
+        EvaluationSection(
+            title="Database Transactions",
+            content="Transaction content.",
+        ),
+        EvaluationSection(
+            title="ACID Properties",
+            content="ACID content.",
+        ),
+        EvaluationSection(
+            title="Transaction Isolation Levels",
+            content="Isolation content.",
+        ),
+    )
+
+    spans = locate_section_spans(extracted_text, sections)
+
+    assert tuple(span.title for span in spans) == (
+        "Database Transactions",
+        "ACID Properties",
+        "Transaction Isolation Levels",
+    )
+
+    for span, expected_content in zip(
+        spans,
+        (
+            "Transaction content.",
+            "ACID content.",
+            "Isolation content.",
+        ),
+        strict=True,
+    ):
+        assert extracted_text[span.body_start : span.end].strip() == (expected_content)

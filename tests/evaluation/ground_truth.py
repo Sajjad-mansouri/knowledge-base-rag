@@ -96,7 +96,11 @@ def extract_sections(markdown: str) -> tuple[EvaluationSection, ...]:
 
         if heading_match:
             flush_section()
-            current_title = heading_match.group(1).strip()
+            current_title = re.sub(
+                r"^\d+\.\s+",
+                "",
+                heading_match.group(1).strip(),
+            )
             current_lines = []
             continue
 
@@ -118,7 +122,9 @@ def locate_section_spans(
     search_position = 0
 
     for index, section in enumerate(sections):
-        pattern = re.compile(rf"(?m)^[ \t]*{re.escape(section.title)}[ \t]*$")
+        pattern = re.compile(
+            rf"(?m)^[ \t]*(?:\d+\.\s+)?{re.escape(section.title)}[ \t]*$"
+        )
         match = pattern.search(extracted_text, search_position)
 
         if match is None:
@@ -131,7 +137,7 @@ def locate_section_spans(
         if index + 1 < len(sections):
             next_section = sections[index + 1]
             next_pattern = re.compile(
-                rf"(?m)^[ \t]*{re.escape(next_section.title)}[ \t]*$"
+                rf"(?m)^[ \t]*(?:\d+\.\s+)?{re.escape(next_section.title)}[ \t]*$"
             )
             next_match = next_pattern.search(extracted_text, match.end())
 
