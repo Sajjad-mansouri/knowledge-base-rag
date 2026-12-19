@@ -33,6 +33,14 @@ class ChunkSpan:
 
 
 @dataclass(frozen=True, slots=True)
+class EvaluationChunk:
+    """A persisted document chunk used for retrieval evaluation."""
+
+    chunk_index: int
+    content: str
+
+
+@dataclass(frozen=True, slots=True)
 class ChunkSectionMatch:
     """Sections whose content is represented in a document chunk."""
 
@@ -223,3 +231,33 @@ def match_chunks_to_sections(
         )
 
     return tuple(matches)
+
+
+def build_chunk_section_mapping(
+    extracted_text: str,
+    sections: tuple[EvaluationSection, ...],
+    chunks: tuple[EvaluationChunk, ...],
+    minimum_coverage: float = 0.1,
+) -> dict[int, tuple[str, ...]]:
+    """Build a mapping from persisted chunk indexes to covered sections."""
+
+    document_chunks = tuple(
+        DocumentChunk(
+            content=chunk.content,
+            chunk_index=chunk.chunk_index,
+            page_number=None,
+            token_count=0,
+        )
+        for chunk in chunks
+    )
+
+    section_spans = locate_section_spans(extracted_text, sections)
+    chunk_spans = locate_chunk_spans(extracted_text, document_chunks)
+
+    matches = match_chunks_to_sections(
+        section_spans=section_spans,
+        chunk_spans=chunk_spans,
+        minimum_coverage=minimum_coverage,
+    )
+
+    return {match.chunk_index: match.section_titles for match in matches}

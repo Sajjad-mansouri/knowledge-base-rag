@@ -12,8 +12,10 @@ from knowledge_base_rag.documents.normalization import normalize_document
 from tests.evaluation.ground_truth import (
     ChunkSectionMatch,
     ChunkSpan,
+    EvaluationChunk,
     EvaluationSection,
     SectionSpan,
+    build_chunk_section_mapping,
     extract_sections,
     locate_chunk_spans,
     locate_section_spans,
@@ -473,3 +475,82 @@ async def test_matches_all_evaluation_sections_to_chunks(
     expected_titles = {section.title for section in sections}
 
     assert matched_titles == expected_titles
+
+
+def test_builds_chunk_section_mapping() -> None:
+    extracted_text = """\
+First Section
+First section content.
+
+Second Section
+Second section content.
+"""
+
+    sections = (
+        EvaluationSection("First Section", "First section content."),
+        EvaluationSection("Second Section", "Second section content."),
+    )
+    chunks = (
+        EvaluationChunk(
+            chunk_index=0,
+            content="First Section\nFirst section content.",
+        ),
+        EvaluationChunk(
+            chunk_index=1,
+            content="Second Section\nSecond section content.",
+        ),
+    )
+
+    mapping = build_chunk_section_mapping(
+        extracted_text=extracted_text,
+        sections=sections,
+        chunks=chunks,
+    )
+
+    assert mapping == {
+        0: ("First Section",),
+        1: ("Second Section",),
+    }
+
+
+def test_maps_one_chunk_to_multiple_sections() -> None:
+    extracted_text = """\
+First Section
+First section content.
+
+Second Section
+Second section content.
+"""
+
+    sections = (
+        EvaluationSection("First Section", "First section content."),
+        EvaluationSection("Second Section", "Second section content."),
+    )
+    chunks = (
+        EvaluationChunk(
+            chunk_index=0,
+            content=extracted_text,
+        ),
+    )
+
+    mapping = build_chunk_section_mapping(
+        extracted_text=extracted_text,
+        sections=sections,
+        chunks=chunks,
+    )
+
+    assert mapping == {
+        0: ("First Section", "Second Section"),
+    }
+
+
+def test_rejects_chunk_not_found_in_extracted_text() -> None:
+    sections = (EvaluationSection("First Section", "First section content."),)
+    chunks = (EvaluationChunk(chunk_index=0, content="Unknown chunk content."),)
+
+    with pytest.raises(ValueError, match="Chunk content not found"):
+        build_chunk_section_mapping(
+            extracted_text="First Section\nFirst section content.",
+            sections=sections,
+            chunks=chunks,
+        )
