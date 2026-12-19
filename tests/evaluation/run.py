@@ -61,6 +61,19 @@ async def main() -> None:
                 print(f"Evaluation database: {EVALUATION_DATABASE_NAME}")
                 print(f"Loaded evaluation documents: {len(documents)}")
                 print(f"Evaluated questions: {summary.evaluated_questions}")
+                print(f"Total questions: {summary.total_questions}")
+                print(f"Direct questions: {summary.direct_questions}")
+                print(f"Multi-hop questions: {summary.multi_hop_questions}")
+                print(f"Unanswerable questions: {summary.unanswerable_questions}")
+
+                print("\nRetrieval Metrics:")
+                print(f"Mean Recall@K: {summary.mean_recall_at_k:.4f}")
+                print(f"Mean Precision@K: {summary.mean_precision_at_k:.4f}")
+                print(f"Mean MRR: {summary.mean_reciprocal_rank:.4f}")
+                print(f"Mean Hit Rate@K: {summary.mean_hit_rate_at_k:.4f}")
+                print(
+                    f"Mean Section Coverage@K: {summary.mean_section_coverage_at_k:.4f}"
+                )
     finally:
         await provider.close()
 
