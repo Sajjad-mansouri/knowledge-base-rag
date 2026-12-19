@@ -16,6 +16,7 @@ from tests.evaluation.loader import (
     EVALUATION_STORAGE_DIRECTORY,
     load_evaluation_documents,
 )
+from tests.evaluation.reporting import format_question_results
 from tests.evaluation.retrieval_runner import (
     load_evaluation_ground_truth,
     run_retrieval_evaluation,
@@ -74,6 +75,7 @@ async def main() -> None:
                 print(
                     f"Mean Section Coverage@K: {summary.mean_section_coverage_at_k:.4f}"
                 )
+                print(format_question_results(summary.question_results))
     finally:
         await provider.close()
 
