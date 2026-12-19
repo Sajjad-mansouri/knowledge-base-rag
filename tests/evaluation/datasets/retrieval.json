@@ -27,7 +27,7 @@
     {
       "id": "db_004",
       "question": "How do pessimistic and optimistic locking differ?",
-      "type": "multi_hop",
+      "type": "direct",
       "expected_sections": ["Pessimistic and Optimistic Locking"],
       "expected_documents": ["database_transactions.md"]
     },
@@ -127,7 +127,7 @@
     {
       "id": "dist_005",
       "question": "How do exponential backoff and jitter help make retry behavior safer in distributed systems?",
-      "type": "multi_hop",
+      "type": "direct",
       "expected_sections": ["Retry Strategies"],
       "expected_documents": ["distributed_systems.md"]
     },
