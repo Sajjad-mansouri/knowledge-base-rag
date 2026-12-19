@@ -1,5 +1,6 @@
 import re
 from dataclasses import dataclass
+from uuid import UUID
 
 from knowledge_base_rag.documents.chunking import DocumentChunk
 from knowledge_base_rag.documents.normalization import normalize_text
@@ -38,6 +39,7 @@ class EvaluationChunk:
 
     chunk_index: int
     content: str
+    chunk_id: UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
