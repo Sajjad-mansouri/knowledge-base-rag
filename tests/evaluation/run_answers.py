@@ -16,6 +16,7 @@ from tests.evaluation.answer_dataset import (
     validate_answer_dataset_references,
 )
 from tests.evaluation.answer_reporting import format_answer_question_results
+from tests.evaluation.answer_result_storage import save_answer_results
 from tests.evaluation.answer_runner import evaluate_answer
 from tests.evaluation.database import (
     EVALUATION_DATABASE_NAME,
@@ -24,6 +25,7 @@ from tests.evaluation.database import (
 from tests.evaluation.dataset import load_dataset
 from tests.evaluation.loader import (
     EVALUATION_STORAGE_DIRECTORY,
+    RESULTS_DIRECTORY,
     load_evaluation_documents,
 )
 
@@ -81,6 +83,7 @@ async def main() -> None:
                     for case in answer_dataset.answers:
                         if results:
                             await asyncio.sleep(5)
+
                         question = questions_by_id[case.question_id]
 
                         response = await rag_service.answer(
@@ -92,11 +95,15 @@ async def main() -> None:
 
                     summary = aggregate_answer_results(tuple(results))
 
+                    results_path = RESULTS_DIRECTORY / "answers.json"
+                    save_answer_results(results_path, summary)
+
                     print(f"Evaluation database: {EVALUATION_DATABASE_NAME}")
                     print(f"Loaded evaluation documents: {len(documents)}")
                     print(f"Total questions: {summary.total_questions}")
                     print(f"Answerable questions: {summary.answerable_questions}")
                     print(f"Abstention questions: {summary.abstention_questions}")
+                    print(f"Results saved to: {results_path}")
 
                     print("\nAnswer Metrics:")
                     print(f"Mean Correctness: {summary.mean_correctness:.4f}")

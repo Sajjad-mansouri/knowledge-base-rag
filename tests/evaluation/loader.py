@@ -17,6 +17,7 @@ from tests.evaluation.manifest import load_manifest, save_manifest
 DOCUMENTS_DIRECTORY = Path(__file__).parent / "datasets" / "documents"
 EVALUATION_STORAGE_DIRECTORY = Path("storage/evaluation")
 MANIFEST_PATH = EVALUATION_STORAGE_DIRECTORY / "manifest.json"
+RESULTS_DIRECTORY = EVALUATION_STORAGE_DIRECTORY / "results"
 
 
 class EvaluationDocumentError(RuntimeError):
