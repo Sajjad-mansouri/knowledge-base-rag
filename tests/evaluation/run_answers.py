@@ -79,6 +79,8 @@ async def main() -> None:
                     results = []
 
                     for case in answer_dataset.answers:
+                        if results:
+                            await asyncio.sleep(5)
                         question = questions_by_id[case.question_id]
 
                         response = await rag_service.answer(
