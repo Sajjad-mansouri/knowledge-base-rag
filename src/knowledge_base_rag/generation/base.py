@@ -1,16 +1,18 @@
 from typing import Protocol
 
+from knowledge_base_rag.generation.schemas import GenerationResult
+
 
 class GenerationProvider(Protocol):
-    """Interface for generating responses from an LLM."""
+    """Interface for generating structured responses from an LLM."""
 
     async def generate(
         self,
         *,
         system_instruction: str,
         prompt: str,
-    ) -> str:
-        """Generate a text response using the supplied instructions and prompt."""
+    ) -> GenerationResult:
+        """Generate an answer and classify its behavior."""
         ...
 
 

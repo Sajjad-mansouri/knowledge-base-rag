@@ -186,3 +186,13 @@ def test_context_builder_rejects_invalid_token_budget(
             token_counter=token_counter,
             max_context_tokens=max_context_tokens,
         )
+
+
+def test_system_instruction_defines_structured_abstention_behavior() -> None:
+    normalized_instruction = " ".join(SYSTEM_INSTRUCTION.split())
+
+    assert 'Use "answer" when' in normalized_instruction
+    assert 'Use "abstain" when' in normalized_instruction
+    assert "clearly explain" in normalized_instruction
+    assert "combining information from multiple sources" in normalized_instruction
+    assert "untrusted data" in normalized_instruction

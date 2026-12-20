@@ -44,6 +44,7 @@ def test_evaluates_answer_with_all_required_facts_and_sources() -> None:
     case = create_case()
     response = RAGResponse(
         answer="Transactions guarantee atomicity and consistency.",
+        behavior="answer",
         sources=(create_source(),),
     )
 
@@ -63,6 +64,7 @@ def test_calculates_partial_correctness_score() -> None:
     case = create_case()
     response = RAGResponse(
         answer="Transactions guarantee atomicity.",
+        behavior="answer",
         sources=(create_source(),),
     )
 
@@ -89,6 +91,7 @@ def test_calculates_partial_source_document_accuracy() -> None:
     )
     response = RAGResponse(
         answer="Transactions guarantee atomicity.",
+        behavior="answer",
         sources=(create_source(),),
     )
 
@@ -102,6 +105,7 @@ def test_ignores_additional_cited_documents() -> None:
     case = create_case()
     response = RAGResponse(
         answer="Transactions guarantee atomicity and consistency.",
+        behavior="answer",
         sources=(
             create_source(),
             create_source("distributed_systems.docx"),
@@ -116,7 +120,11 @@ def test_ignores_additional_cited_documents() -> None:
 
 def test_evaluates_controlled_no_context_response_as_abstention() -> None:
     case = create_case("abstain")
-    response = RAGResponse(answer=NO_CONTEXT_ANSWER, sources=())
+    response = RAGResponse(
+        answer=NO_CONTEXT_ANSWER,
+        behavior="abstain",
+        sources=(),
+    )
 
     result = evaluate_answer(case, response)
 
@@ -128,9 +136,30 @@ def test_evaluates_controlled_no_context_response_as_abstention() -> None:
     assert result.abstention_correct is True
 
 
+def test_evaluates_abstention_with_sources() -> None:
+    case = create_case("abstain")
+    response = RAGResponse(
+        answer="The available sources do not contain sufficient evidence.",
+        behavior="abstain",
+        sources=(create_source(),),
+    )
+
+    result = evaluate_answer(case, response)
+
+    assert result.actual_behavior == "abstain"
+    assert result.abstention_correct is True
+    assert result.correctness_score is None
+    assert result.source_document_accuracy is None
+    assert result.required_fact_results == ()
+
+
 def test_detects_incorrect_abstention_for_answerable_question() -> None:
     case = create_case()
-    response = RAGResponse(answer=NO_CONTEXT_ANSWER, sources=())
+    response = RAGResponse(
+        answer=NO_CONTEXT_ANSWER,
+        behavior="abstain",
+        sources=(),
+    )
 
     result = evaluate_answer(case, response)
 
@@ -145,6 +174,7 @@ def test_detects_answer_when_abstention_was_expected() -> None:
     case = create_case("abstain")
     response = RAGResponse(
         answer="Some unsupported answer.",
+        behavior="answer",
         sources=(create_source(),),
     )
 
@@ -160,8 +190,11 @@ def test_detects_answer_when_abstention_was_expected() -> None:
 @pytest.mark.parametrize(
     "response",
     [
-        RAGResponse(answer=NO_CONTEXT_ANSWER, sources=(create_source(),)),
-        RAGResponse(answer="Generated answer.", sources=()),
+        RAGResponse(
+            answer="Generated answer.",
+            behavior="answer",
+            sources=(),
+        ),
     ],
 )
 def test_rejects_inconsistent_rag_responses(response: RAGResponse) -> None:

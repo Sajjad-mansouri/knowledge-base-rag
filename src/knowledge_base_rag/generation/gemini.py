@@ -1,3 +1,5 @@
+import json
+
 from google import genai
 from google.genai import types
 from pydantic import SecretStr
@@ -7,14 +9,15 @@ from knowledge_base_rag.generation.base import (
     GenerationProvider,
     GenerationTokenCounter,
 )
+from knowledge_base_rag.generation.schemas import GenerationResult
 
 
 class GeminiGenerationError(Exception):
-    """Raised when Gemini text generation fails."""
+    """Raised when Gemini generation fails."""
 
 
 class GeminiGenerationProvider(GenerationProvider, GenerationTokenCounter):
-    """Generate text responses using the Gemini API."""
+    """Generate structured responses using the Gemini API."""
 
     def __init__(
         self,
@@ -52,7 +55,7 @@ class GeminiGenerationProvider(GenerationProvider, GenerationTokenCounter):
         *,
         system_instruction: str,
         prompt: str,
-    ) -> str:
+    ) -> GenerationResult:
         if not system_instruction.strip():
             raise ValueError("System instruction must not be empty.")
 
@@ -67,6 +70,19 @@ class GeminiGenerationProvider(GenerationProvider, GenerationTokenCounter):
                     system_instruction=system_instruction,
                     temperature=self._temperature,
                     max_output_tokens=self._max_output_tokens,
+                    response_mime_type="application/json",
+                    response_json_schema={
+                        "type": "object",
+                        "properties": {
+                            "answer": {"type": "string"},
+                            "behavior": {
+                                "type": "string",
+                                "enum": ["answer", "abstain"],
+                            },
+                        },
+                        "required": ["answer", "behavior"],
+                        "additionalProperties": False,
+                    },
                 ),
             )
         except Exception as exc:
@@ -77,7 +93,33 @@ class GeminiGenerationProvider(GenerationProvider, GenerationTokenCounter):
         if generated_text is None or not generated_text.strip():
             raise GeminiGenerationError("Gemini returned an empty response.")
 
-        return generated_text
+        try:
+            payload = json.loads(generated_text)
+
+            if not isinstance(payload, dict):
+                raise ValueError("Expected a JSON object.")
+
+            answer = payload.get("answer")
+            behavior = payload.get("behavior")
+
+            if not isinstance(answer, str) or not answer.strip():
+                raise ValueError("Answer must be a non-empty string.")
+
+            if not isinstance(behavior, str) or behavior not in (
+                "answer",
+                "abstain",
+            ):
+                raise ValueError("Invalid generation behavior.")
+
+            if set(payload) != {"answer", "behavior"}:
+                raise ValueError("Unexpected JSON fields.")
+
+        except (json.JSONDecodeError, ValueError) as exc:
+            raise GeminiGenerationError(
+                "Gemini returned an invalid structured response."
+            ) from exc
+
+        return GenerationResult(answer=answer, behavior=behavior)
 
     async def count_tokens(
         self,

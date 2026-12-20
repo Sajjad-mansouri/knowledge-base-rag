@@ -1,5 +1,16 @@
 from dataclasses import dataclass
+from typing import Literal
 from uuid import UUID
+
+GenerationBehavior = Literal["answer", "abstain"]
+
+
+@dataclass(frozen=True, slots=True)
+class GenerationResult:
+    """A generated answer and its behavior classification."""
+
+    answer: str
+    behavior: GenerationBehavior
 
 
 @dataclass(frozen=True, slots=True)
@@ -16,7 +27,8 @@ class SourceReference:
 
 @dataclass(frozen=True, slots=True)
 class RAGResponse:
-    """A generated answer and its supporting source references."""
+    """A generated answer, its behavior, and supporting source references."""
 
     answer: str
+    behavior: GenerationBehavior
     sources: tuple[SourceReference, ...]

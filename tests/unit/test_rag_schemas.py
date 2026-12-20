@@ -66,6 +66,7 @@ def test_rag_response_stores_answer_and_sources() -> None:
 
     response = RAGResponse(
         answer="The document describes the proposed method.",
+        behavior="answer",
         sources=(source,),
     )
 
@@ -79,6 +80,7 @@ def test_rag_response_supports_empty_sources() -> None:
             "I couldn't find sufficient information in the provided "
             "documents to answer this question."
         ),
+        behavior="abstain",
         sources=(),
     )
 
@@ -87,7 +89,8 @@ def test_rag_response_supports_empty_sources() -> None:
 
 def test_rag_response_is_immutable() -> None:
     response = RAGResponse(
-        answer="An answer.",
+        answer="The available context is insufficient to answer the question.",
+        behavior="abstain",
         sources=(),
     )
 

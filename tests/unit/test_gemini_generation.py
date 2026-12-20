@@ -33,7 +33,11 @@ class FakeGeminiClient:
 
 @pytest.fixture
 def fake_client(monkeypatch):
-    client = FakeGeminiClient(response=SimpleNamespace(text="Generated answer."))
+    client = FakeGeminiClient(
+        response=SimpleNamespace(
+            text='{"answer": "Generated answer.", "behavior": "answer"}'
+        )
+    )
     monkeypatch.setattr(gemini.genai, "Client", lambda **kwargs: client)
     return client
 
@@ -67,7 +71,10 @@ def test_generate_returns_response_and_uses_config(
         )
     )
 
-    assert result == "Generated answer."
+    assert result == gemini.GenerationResult(
+        answer="Generated answer.",
+        behavior="answer",
+    )
 
     call = fake_client.aio.models.generate_content.await_args
     assert call.kwargs["model"] == settings.gemini_generation_model
@@ -77,6 +84,75 @@ def test_generate_returns_response_and_uses_config(
     assert config.system_instruction == "Answer using the supplied context."
     assert config.temperature == 0.2
     assert config.max_output_tokens == 2048
+
+    assert config.response_mime_type == "application/json"
+    assert config.response_json_schema == {
+        "type": "object",
+        "properties": {
+            "answer": {"type": "string"},
+            "behavior": {
+                "type": "string",
+                "enum": ["answer", "abstain"],
+            },
+        },
+        "required": ["answer", "behavior"],
+        "additionalProperties": False,
+    }
+
+
+def test_generate_returns_abstention_behavior(monkeypatch) -> None:
+    client = FakeGeminiClient(
+        response=SimpleNamespace(
+            text='{"answer": "Insufficient information.", "behavior": "abstain"}'
+        )
+    )
+    monkeypatch.setattr(gemini.genai, "Client", lambda **kwargs: client)
+
+    provider = gemini.GeminiGenerationProvider(api_key=SecretStr("test-api-key"))
+
+    result = asyncio.run(
+        provider.generate(
+            system_instruction="Follow the context.",
+            prompt="Question",
+        )
+    )
+
+    assert result == gemini.GenerationResult(
+        answer="Insufficient information.",
+        behavior="abstain",
+    )
+
+
+@pytest.mark.parametrize(
+    "generated_text",
+    [
+        "not-json",
+        "[]",
+        '{"answer": "Generated answer."}',
+        '{"answer": "Generated answer.", "behavior": "unknown"}',
+        '{"answer": "", "behavior": "answer"}',
+        '{"answer": "Generated answer.", "behavior": "answer", "extra": true}',
+    ],
+)
+def test_generate_rejects_invalid_structured_response(
+    monkeypatch,
+    generated_text,
+) -> None:
+    client = FakeGeminiClient(response=SimpleNamespace(text=generated_text))
+    monkeypatch.setattr(gemini.genai, "Client", lambda **kwargs: client)
+
+    provider = gemini.GeminiGenerationProvider(api_key=SecretStr("test-api-key"))
+
+    with pytest.raises(
+        gemini.GeminiGenerationError,
+        match="invalid structured response",
+    ):
+        asyncio.run(
+            provider.generate(
+                system_instruction="Follow the context.",
+                prompt="Question",
+            )
+        )
 
 
 @pytest.mark.parametrize(

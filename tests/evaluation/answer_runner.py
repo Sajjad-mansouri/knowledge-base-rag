@@ -1,5 +1,4 @@
 from knowledge_base_rag.generation.schemas import RAGResponse
-from knowledge_base_rag.generation.service import NO_CONTEXT_ANSWER
 from tests.evaluation.answer_dataset import AnswerEvaluationCase
 from tests.evaluation.answer_matching import match_required_facts
 from tests.evaluation.answer_metrics import (
@@ -19,10 +18,7 @@ def evaluate_answer(
 ) -> AnswerQuestionEvaluationResult:
     """Evaluate one RAG response against its answer evaluation case."""
 
-    is_abstention = response.answer == NO_CONTEXT_ANSWER
-
-    if is_abstention and response.sources:
-        raise ValueError("RAG response is inconsistent.")
+    is_abstention = response.behavior == "abstain"
 
     if not is_abstention and not response.sources:
         raise ValueError("RAG response is inconsistent.")

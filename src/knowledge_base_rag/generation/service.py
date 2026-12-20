@@ -6,7 +6,10 @@ from knowledge_base_rag.generation.context import (
     SYSTEM_INSTRUCTION,
     ContextBuilder,
 )
-from knowledge_base_rag.generation.schemas import RAGResponse, SourceReference
+from knowledge_base_rag.generation.schemas import (
+    RAGResponse,
+    SourceReference,
+)
 from knowledge_base_rag.retrieval.service import RetrievalService
 
 NO_CONTEXT_ANSWER = (
@@ -55,6 +58,7 @@ class RAGService:
         if not retrieved_chunks:
             return RAGResponse(
                 answer=NO_CONTEXT_ANSWER,
+                behavior="abstain",
                 sources=(),
             )
 
@@ -69,11 +73,12 @@ class RAGService:
         if not built_context.included_chunks:
             return RAGResponse(
                 answer=NO_CONTEXT_ANSWER,
+                behavior="abstain",
                 sources=(),
             )
 
         try:
-            generated_answer = await self._generation_provider.generate(
+            generation_result = await self._generation_provider.generate(
                 system_instruction=SYSTEM_INSTRUCTION,
                 prompt=built_context.prompt,
             )
@@ -93,6 +98,7 @@ class RAGService:
         )
 
         return RAGResponse(
-            answer=generated_answer,
+            answer=generation_result.answer,
+            behavior=generation_result.behavior,
             sources=sources,
         )

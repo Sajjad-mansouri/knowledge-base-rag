@@ -119,6 +119,7 @@ async def test_answer_successfully(
     )
     rag_service.answer.return_value = RAGResponse(
         answer=assistant_message.content,
+        behavior="answer",
         sources=(source,),
     )
 
@@ -169,6 +170,7 @@ async def test_answer_without_ready_documents(
     message_service.create_assistant_message.return_value = assistant_message
     rag_service.answer.return_value = RAGResponse(
         answer="No sufficient context.",
+        behavior="abstain",
         sources=(),
     )
 

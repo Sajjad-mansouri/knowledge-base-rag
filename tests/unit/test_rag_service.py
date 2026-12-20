@@ -9,7 +9,10 @@ from knowledge_base_rag.generation.context import (
     BuiltContext,
     ContextBuilder,
 )
-from knowledge_base_rag.generation.schemas import RAGResponse
+from knowledge_base_rag.generation.schemas import (
+    GenerationResult,
+    RAGResponse,
+)
 from knowledge_base_rag.generation.service import (
     NO_CONTEXT_ANSWER,
     RAGError,
@@ -88,7 +91,10 @@ async def test_answer_generates_response_with_included_sources(
         included_chunks=included_chunks,
         token_count=120,
     )
-    generation_provider.generate.return_value = "The document describes the method."
+    generation_provider.generate.return_value = GenerationResult(
+        answer="The document describes the method.",
+        behavior="answer",
+    )
 
     response = await rag_service.answer(
         question="  What does the document describe?  ",
@@ -97,6 +103,7 @@ async def test_answer_generates_response_with_included_sources(
 
     assert isinstance(response, RAGResponse)
     assert response.answer == "The document describes the method."
+    assert response.behavior == "answer"
     assert len(response.sources) == 1
 
     source = response.sources[0]
@@ -138,6 +145,7 @@ async def test_answer_returns_controlled_response_when_retrieval_is_empty(
     )
 
     assert response.answer == NO_CONTEXT_ANSWER
+    assert response.behavior == "abstain"
     assert response.sources == ()
 
     context_builder.build.assert_not_awaited()
@@ -165,6 +173,7 @@ async def test_answer_skips_generation_when_no_chunks_fit_context(
     )
 
     assert response.answer == NO_CONTEXT_ANSWER
+    assert response.behavior == "abstain"
     assert response.sources == ()
 
     generation_provider.generate.assert_not_awaited()
