@@ -44,8 +44,8 @@ def test_formats_abstention_question_results() -> None:
 
     assert "db_006: expected=abstain, actual=abstain" in report
     assert "Abstention Correct: True" in report
-    assert "Correctness:" not in report
-    assert "Source Document Accuracy:" not in report
+    assert "  Correctness:" not in report
+    assert "  Source Document Accuracy:" not in report
 
 
 def test_formats_incorrect_abstention_question_results() -> None:
@@ -68,4 +68,5 @@ def test_formats_incorrect_abstention_question_results() -> None:
 def test_formats_empty_results() -> None:
     report = format_answer_question_results(())
 
-    assert report == "Question Results:"
+    assert "Evaluation Method:" in report
+    assert report.endswith("Question Results:")

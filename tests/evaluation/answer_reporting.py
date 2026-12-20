@@ -7,6 +7,11 @@ def format_answer_question_results(
     """Format per-question answer evaluation results."""
 
     lines = [
+        "Evaluation Method:",
+        "- Correctness: Exact normalized phrase matching.",
+        "- Source Document Accuracy: Expected document coverage.",
+        "- Abstention: Exact NO_CONTEXT_ANSWER matching.",
+        "",
         "Question Results:",
         "",
     ]
