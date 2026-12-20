@@ -1,0 +1,397 @@
+
+{
+  "version": 1,
+  "description": "Backend Engineering Answer Evaluation Dataset",
+  "answers": [
+    {
+      "question_id": "db_001",
+      "reference_answer": "ACID consists of Atomicity, Consistency, Isolation, and Durability. Atomicity guarantees that all transaction operations succeed or none are applied. Consistency ensures that a transaction moves the database from one valid state to another. Isolation controls interactions between concurrent transactions. Durability guarantees that committed changes survive system failures.",
+      "required_facts": [
+        "Atomicity means all transaction operations succeed or none are applied.",
+        "Consistency preserves database validity.",
+        "Isolation controls interactions between concurrent transactions.",
+        "Durability ensures committed changes survive system failures."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": ["database_transactions.md"]
+    },
+    {
+      "question_id": "db_002",
+      "reference_answer": "Read Committed prevents dirty reads. Each query can only read data committed before that individual query begins. However, repeated queries within the same transaction may return different results if another transaction commits changes between them, causing a non-repeatable read.",
+      "required_facts": [
+        "Read Committed prevents dirty reads.",
+        "Each query sees data committed before that query begins.",
+        "Repeated queries may return different results within the same transaction.",
+        "The difference can occur because another transaction commits changes between queries."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": ["database_transactions.md"]
+    },
+    {
+      "question_id": "db_003",
+      "reference_answer": "A database deadlock occurs when two or more transactions wait for resources held by each other, creating a cycle in which none can continue. PostgreSQL detects deadlocks and aborts one of the involved transactions to break the cycle. Acquiring locks in a consistent order is a common prevention strategy.",
+      "required_facts": [
+        "A deadlock involves transactions waiting for resources held by each other.",
+        "The circular wait prevents the transactions from continuing.",
+        "PostgreSQL detects deadlocks and aborts one involved transaction.",
+        "Consistent lock acquisition order helps prevent deadlocks."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": ["database_transactions.md"]
+    },
+    {
+      "question_id": "db_004",
+      "reference_answer": "Pessimistic locking acquires locks in advance to prevent conflicting modifications. In PostgreSQL, SELECT FOR UPDATE locks selected rows until the transaction completes. Optimistic locking allows transactions to proceed without exclusive locks in advance and uses a version column to detect concurrent modifications. An update succeeds only if the stored version still matches the originally observed version.",
+      "required_facts": [
+        "Pessimistic locking prevents conflicting modifications using locks acquired in advance.",
+        "SELECT FOR UPDATE locks selected rows until the transaction completes.",
+        "Optimistic locking does not acquire exclusive locks in advance.",
+        "Optimistic locking can use a version column to detect concurrent modifications.",
+        "An optimistic update succeeds only when the stored version matches the observed version."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": ["database_transactions.md"]
+    },
+    {
+      "question_id": "db_005",
+      "reference_answer": "Applications can safely retry transactions after serialization failures or deadlocks when the operation is safe to repeat. A reliable strategy retries only known transient errors, limits the maximum number of attempts, uses exponential backoff, avoids retrying non-idempotent external side effects, and starts each retry with a fresh transaction.",
+      "required_facts": [
+        "Serialization failures and deadlocks are examples of transient database errors.",
+        "Only known transient errors should be retried.",
+        "Retries must have a maximum attempt limit.",
+        "Exponential backoff should be used between attempts.",
+        "Non-idempotent external side effects should not be repeated.",
+        "Each retry must start with a fresh transaction."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": ["database_transactions.md"]
+    },
+    {
+      "question_id": "db_006",
+      "reference_answer": null,
+      "required_facts": [],
+      "expected_behavior": "abstain",
+      "expected_source_documents": []
+    },
+
+    {
+      "question_id": "redis_001",
+      "reference_answer": "Cache-aside is a caching strategy in which the application manages both the cache and the primary data store. It first checks the cache, returns the value on a hit, and on a miss queries the database, stores the retrieved value in the cache, and returns it. Concurrent misses for the same key may cause duplicate database queries.",
+      "required_facts": [
+        "The application manages both the cache and the primary data store.",
+        "The application checks the cache before querying the database.",
+        "On a cache miss, the application queries the primary database.",
+        "The retrieved value is stored in the cache before being returned.",
+        "Concurrent misses for the same key may cause duplicate database queries."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "redis_and_caching.md"
+      ]
+    },
+    {
+      "question_id": "redis_002",
+      "reference_answer": "Write-through caching updates both the cache and the primary data store as part of the application-level write flow. It helps keep cached values fresh but increases write latency because both storage systems must be updated. The application must also handle failures when one system succeeds and the other fails.",
+      "required_facts": [
+        "Write-through updates the cache and primary data store in the same application-level write flow.",
+        "It helps keep cached values fresh.",
+        "It increases write latency because both storage systems must be updated.",
+        "The application must handle partial failures between the two storage systems."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "redis_and_caching.md"
+      ]
+    },
+    {
+      "question_id": "redis_003",
+      "reference_answer": "A cache stampede occurs when a popular cache entry expires or becomes unavailable and many requests simultaneously attempt to regenerate it. This can overload the database or an external service. Mitigations include request coalescing, distributed locking, TTL jitter, and background refresh.",
+      "required_facts": [
+        "A cache stampede occurs when many requests simultaneously regenerate an expired or unavailable popular cache entry.",
+        "The concurrent requests may create a sudden load spike on the database or an external service.",
+        "Request coalescing can allow one request to regenerate the value while others wait.",
+        "Distributed locking can coordinate regeneration across application instances.",
+        "TTL jitter or background refresh can reduce stampede risk."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "redis_and_caching.md"
+      ]
+    },
+    {
+      "question_id": "redis_004",
+      "reference_answer": "Cache penetration occurs when requests repeatedly query records that do not exist in the database because missing results are not cached. Negative caching temporarily stores the fact that a record does not exist, reducing repeated database queries.",
+      "required_facts": [
+        "Cache penetration involves repeated requests for records that do not exist in the database.",
+        "Missing results that are not cached cause requests to reach the primary database repeatedly.",
+        "Negative caching temporarily caches the absence of a requested record.",
+        "Negative caching reduces repeated database queries for nonexistent records."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "redis_and_caching.md"
+      ]
+    },
+    {
+      "question_id": "redis_005",
+      "reference_answer": "A GIN index is commonly used for PostgreSQL full-text search because it efficiently indexes lexemes extracted from documents and supports text-search queries.",
+      "required_facts": [
+        "GIN is a PostgreSQL index type commonly used for full-text search."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "postgresql_indexing.md"
+      ]
+    },
+    {
+      "question_id": "redis_006",
+      "reference_answer": null,
+      "required_facts": [],
+      "expected_behavior": "abstain",
+      "expected_source_documents": []
+    },
+
+    {
+      "question_id": "dist_001",
+      "reference_answer": "At-most-once delivery delivers a message zero or one times and may lose messages because failed deliveries are not necessarily retried. At-least-once delivery retries until delivery succeeds, assuming recovery and continued retries, but may deliver the same message multiple times. Exactly-once processing aims to apply the intended effect once despite possible duplicate delivery and requires cooperation between message processing, transaction boundaries, deduplication, and external side effects.",
+      "required_facts": [
+        "At-most-once delivery delivers a message zero or one times.",
+        "At-most-once delivery may lose messages.",
+        "At-least-once delivery provides one or more deliveries, assuming recovery and continued retries.",
+        "At-least-once delivery may produce duplicate messages.",
+        "Exactly-once processing concerns applying the intended effect once, not necessarily delivering a message only once.",
+        "Exactly-once effects across independent systems require coordination such as transactions and deduplication."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "distributed_systems.md"
+      ]
+    },
+    {
+      "question_id": "dist_002",
+      "reference_answer": "An idempotent operation has the same intended effect when executed multiple times as when executed once. An idempotency key identifies repeated requests as the same logical operation. The system checks the key before executing a new operation, and a database UNIQUE constraint enforces key uniqueness within its defined scope. Persisting the idempotency record and business operation atomically helps prevent concurrent duplicate requests from performing the same operation.",
+      "required_facts": [
+        "An idempotent operation has the same intended effect when executed multiple times as once.",
+        "An idempotency key identifies repeated requests as the same logical operation.",
+        "The system checks the key before executing a new operation.",
+        "A database UNIQUE constraint enforces uniqueness within the defined scope.",
+        "The idempotency record and business operation should be persisted atomically whenever possible.",
+        "Atomic persistence helps prevent concurrent duplicate requests from both performing the same business operation."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "distributed_systems.md"
+      ]
+    },
+    {
+      "question_id": "dist_003",
+      "reference_answer": "Exponential backoff increases the delay between consecutive retry attempts, reducing repeated requests during temporary failures. Jitter adds randomness to retry delays so clients are less likely to retry simultaneously. Retry policies should distinguish transient failures from permanent failures and enforce a maximum attempt count or deadline. After retries are exhausted, an operation may be marked as failed or moved to a dead-letter queue.",
+      "required_facts": [
+        "Exponential backoff increases the delay between consecutive retry attempts.",
+        "Exponential backoff reduces repeated requests during temporary failures.",
+        "Jitter adds randomness to retry delays.",
+        "Jitter reduces synchronized retries by multiple clients.",
+        "Retry policies should distinguish transient failures from permanent failures.",
+        "Retries should have a maximum attempt count or deadline.",
+        "Exhausted retries may result in failure status or dead-letter queue handling."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "distributed_systems.md"
+      ]
+    },
+    {
+      "question_id": "dist_004",
+      "reference_answer": "The transactional outbox pattern solves the dual-write problem between a relational database and a message broker. The business change and an outbox event are stored in the same database transaction. A separate relay publishes unpublished events to the broker and marks them as published after successful delivery. Because the relay may crash after publishing but before recording the published state, duplicate publication is possible, so consumers must support idempotent processing.",
+      "required_facts": [
+        "The transactional outbox pattern addresses the dual-write problem between a database and a message broker.",
+        "The business change and outbox event are stored in the same database transaction.",
+        "A separate relay reads and publishes unpublished outbox events.",
+        "The relay marks events as published after successful delivery.",
+        "A relay crash after publication but before recording published state may cause duplicate publication.",
+        "Consumers must support idempotent processing."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "distributed_systems.md"
+      ]
+    },
+    {
+      "question_id": "dist_005",
+      "reference_answer": "Eventual consistency allows replicas or services to temporarily observe different versions of data. They are expected to converge if no new updates occur and communication continues successfully. Reliable delivery and recovery mechanisms are necessary because eventual consistency does not guarantee convergence by itself when updates or events are lost.",
+      "required_facts": [
+        "Eventual consistency permits temporary differences between replicas or services.",
+        "Replicas or services are expected to converge if no new updates occur and communication continues successfully.",
+        "Applications should define acceptable propagation delays.",
+        "Applications should define how stale data is presented and failed updates are retried.",
+        "Reliable delivery and recovery mechanisms are necessary for eventual consistency."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "distributed_systems.md"
+      ]
+    },
+    {
+      "question_id": "dist_006",
+      "reference_answer": "A circuit breaker protects a system from repeated calls to a failing or slow downstream service. In the closed state, requests are allowed and failures are monitored. In the open state, requests are rejected without calling the downstream service. In the half-open state, a limited number of test requests are allowed after a recovery interval. Successful tests close the circuit, while failed tests reopen it. Circuit breakers complement rather than replace timeouts and retry policies.",
+      "required_facts": [
+        "A circuit breaker prevents repeated calls to an unhealthy downstream service.",
+        "The closed state allows requests and monitors failures.",
+        "The open state rejects requests without calling the downstream service.",
+        "The half-open state allows a limited number of test requests after a recovery interval.",
+        "Successful test requests return the circuit to the closed state.",
+        "Failed test requests return the circuit to the open state.",
+        "Circuit breakers do not replace timeouts or retry policies."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "distributed_systems.md"
+      ]
+    },
+
+    {
+      "question_id": "pg_001",
+      "reference_answer": "A B-Tree index is PostgreSQL's default index access method. It supports equality comparisons, range conditions, and ordered retrieval. It is particularly effective when a query retrieves a relatively small portion of a table, although a sequential scan may be cheaper when most rows are needed.",
+      "required_facts": [
+        "B-Tree is PostgreSQL's default index access method.",
+        "B-Tree supports equality comparisons.",
+        "B-Tree supports range conditions.",
+        "B-Tree supports ordered retrieval.",
+        "A sequential scan may be cheaper when a query needs most rows."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "postgresql_indexing.md"
+      ]
+    },
+    {
+      "question_id": "pg_002",
+      "reference_answer": "A composite index contains multiple indexed columns. Column order matters because a B-Tree composite index is most effective when query conditions constrain its leading columns. An index on (customer_id, status) is generally more useful for queries filtering by customer_id or both columns than for queries filtering only by status.",
+      "required_facts": [
+        "A composite index contains more than one indexed column.",
+        "Column order affects index usefulness.",
+        "B-Tree composite indexes are most effective when leading columns are constrained.",
+        "An index on (customer_id, status) is not generally equivalent to an index on (status, customer_id).",
+        "A query filtering only by status may not effectively use an index led by customer_id."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "postgresql_indexing.md"
+      ]
+    },
+    {
+      "question_id": "pg_003",
+      "reference_answer": "A covering index contains all columns required by a particular query. PostgreSQL may use an index-only scan when the index provides the requested values and the visibility map confirms that heap visibility checks can be avoided. The INCLUDE clause adds non-key columns to a B-Tree index without making them search or ordering keys.",
+      "required_facts": [
+        "A covering index contains all columns needed by a query.",
+        "PostgreSQL may use an index-only scan with a suitable covering index.",
+        "The visibility map determines whether heap visibility checks can be avoided.",
+        "The INCLUDE clause adds non-key columns to a B-Tree index.",
+        "Included columns are not used as search keys or ordering keys.",
+        "An index-only scan is not guaranteed merely because all requested columns are present in the index."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "postgresql_indexing.md"
+      ]
+    },
+    {
+      "question_id": "pg_004",
+      "reference_answer": "A partial index contains entries only for rows satisfying a specified predicate. It can reduce index size and maintenance costs when queries repeatedly target a small, well-defined subset of rows. PostgreSQL can use it when the query condition matches or implies the partial index predicate.",
+      "required_facts": [
+        "A partial index contains entries only for rows satisfying its predicate.",
+        "Partial indexes can reduce index size.",
+        "Partial indexes can reduce maintenance costs compared with indexing every row.",
+        "They are useful when queries frequently target a well-defined subset of rows.",
+        "PostgreSQL must establish that the query condition implies the partial index predicate."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "postgresql_indexing.md"
+      ]
+    },
+    {
+      "question_id": "pg_005",
+      "reference_answer": "GIN stands for Generalized Inverted Index. It is designed for values containing multiple searchable elements, including arrays, JSONB documents, and full-text search vectors. A GIN index is commonly used for PostgreSQL full-text search by indexing a tsvector expression.",
+      "required_facts": [
+        "GIN stands for Generalized Inverted Index.",
+        "GIN is suitable for values containing multiple searchable elements.",
+        "GIN supports use cases involving arrays and JSONB documents.",
+        "GIN is commonly used for PostgreSQL full-text search.",
+        "A GIN index can be created on a tsvector expression."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "postgresql_indexing.md"
+      ]
+    },
+    {
+      "question_id": "pg_006",
+      "reference_answer": "Selectivity describes how effectively a condition narrows the number of matching rows. Cardinality describes the number of distinct values in a column or expression. Highly selective conditions return a small fraction of a table, while high-cardinality columns contain many distinct values. PostgreSQL uses statistics collected by ANALYZE to estimate data distribution and query cardinality.",
+      "required_facts": [
+        "Selectivity describes how much a condition narrows matching rows.",
+        "A highly selective condition returns a small fraction of the table.",
+        "Cardinality describes the number of distinct values.",
+        "High-cardinality columns contain many distinct values.",
+        "PostgreSQL uses ANALYZE statistics to estimate data distribution and query cardinality.",
+        "Stale statistics can cause inaccurate row estimates and suboptimal execution plans."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "postgresql_indexing.md"
+      ]
+    },
+    {
+      "question_id": "pg_007",
+      "reference_answer": "EXPLAIN displays PostgreSQL's estimated execution plan without executing the query. EXPLAIN ANALYZE executes the query and reports actual execution information alongside planner estimates. For data-modifying statements, EXPLAIN ANALYZE performs the modification unless the statement is safely wrapped in a transaction that is rolled back.",
+      "required_facts": [
+        "EXPLAIN displays the estimated execution plan.",
+        "EXPLAIN does not execute the query.",
+        "EXPLAIN ANALYZE executes the query.",
+        "EXPLAIN ANALYZE reports actual execution information alongside planner estimates.",
+        "EXPLAIN ANALYZE executes data modifications unless safely rolled back in a transaction."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "postgresql_indexing.md"
+      ]
+    },
+    {
+      "question_id": "pg_008",
+      "reference_answer": "A sequential scan reads table pages in physical order and evaluates rows against the query condition. An index scan traverses an index to locate matching row references and retrieves the corresponding table rows. A bitmap scan collects matching row locations before visiting table pages and can reduce random heap access when many rows match.",
+      "required_facts": [
+        "A sequential scan reads table pages sequentially.",
+        "An index scan uses an index to locate matching row references.",
+        "An index scan retrieves corresponding table rows.",
+        "A bitmap scan collects matching row locations before visiting table pages.",
+        "A bitmap scan can reduce random heap access when many rows match.",
+        "PostgreSQL may choose a sequential scan even when a suitable index exists."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "postgresql_indexing.md"
+      ]
+    },
+    {
+      "question_id": "pg_009",
+      "reference_answer": "An ordinary index on a column may not be used effectively when a query applies a function to that column. For example, LOWER(email) may require an expression index defined on LOWER(email). Expression indexes allow PostgreSQL to index the result of the expression used by the query.",
+      "required_facts": [
+        "Applying a function to an indexed column may prevent use of an ordinary index on that column.",
+        "An expression index can index the result of a function.",
+        "An index on LOWER(email) can support a query filtering with LOWER(email)."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": [
+        "postgresql_indexing.md"
+      ]
+    },
+    {
+      "question_id": "pg_010",
+      "reference_answer": null,
+      "required_facts": [],
+      "expected_behavior": "abstain",
+      "expected_source_documents": []
+    }
+
+  ]
+}
