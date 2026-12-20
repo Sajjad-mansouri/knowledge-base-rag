@@ -325,7 +325,11 @@ def load_answer_results(path: Path) -> AnswerEvaluationSummary:
     artifact = _require_object(data, fields, "artifact")
 
     version = artifact["version"]
-    if isinstance(version, bool) or version != ANSWER_RESULTS_VERSION:
+    if (
+        isinstance(version, bool)
+        or not isinstance(version, int)
+        or version != ANSWER_RESULTS_VERSION
+    ):
         raise ValueError("Unsupported answer results version.")
 
     metrics = _parse_metrics(artifact["metrics"])

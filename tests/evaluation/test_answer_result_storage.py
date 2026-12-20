@@ -448,3 +448,14 @@ def test_rejects_unexpected_abstention_flag_for_answer_question(tmp_path) -> Non
 
     with pytest.raises(ValueError, match="unexpected abstention flag"):
         load_answer_results(path)
+
+
+@pytest.mark.parametrize("version", [1.0, True, "1"])
+def test_rejects_non_integer_results_version(tmp_path, version) -> None:
+    path = tmp_path / "answers.json"
+    data = _serialize_summary(create_summary())
+    data["version"] = version
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Unsupported answer results version"):
+        load_answer_results(path)
