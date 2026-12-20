@@ -9,7 +9,7 @@ from tests.evaluation.answer_dataset import (
     load_answer_dataset,
     validate_answer_dataset_references,
 )
-from tests.evaluation.dataset import load_dataset
+from tests.evaluation.dataset import EvaluationDataset, load_dataset
 
 
 def _valid_dataset() -> dict:
@@ -39,6 +39,20 @@ def _write_dataset(tmp_path: Path, data: object) -> Path:
     path = tmp_path / "answers.json"
     path.write_text(json.dumps(data), encoding="utf-8")
     return path
+
+
+def _load_matching_retrieval_dataset(
+    question_ids: set[str],
+) -> EvaluationDataset:
+    dataset = load_dataset()
+
+    return EvaluationDataset(
+        version=dataset.version,
+        description=dataset.description,
+        questions=tuple(
+            question for question in dataset.questions if question.id in question_ids
+        ),
+    )
 
 
 def test_load_answer_dataset_returns_valid_dataset(tmp_path: Path) -> None:
@@ -270,7 +284,8 @@ def test_validate_answer_dataset_references_accepts_existing_question_ids(
     answer_path = _write_dataset(tmp_path, _valid_dataset())
     answer_dataset = load_answer_dataset(answer_path)
 
-    retrieval_dataset = load_dataset()
+    question_ids = {answer.question_id for answer in answer_dataset.answers}
+    retrieval_dataset = _load_matching_retrieval_dataset(question_ids)
 
     validate_answer_dataset_references(answer_dataset, retrieval_dataset)
 
@@ -284,7 +299,55 @@ def test_validate_answer_dataset_references_rejects_unknown_question_id(
     answer_path = _write_dataset(tmp_path, data)
     answer_dataset = load_answer_dataset(answer_path)
 
-    retrieval_dataset = load_dataset()
+    question_ids = {answer.question_id for answer in answer_dataset.answers}
+    retrieval_dataset = _load_matching_retrieval_dataset(question_ids)
 
     with pytest.raises(ValueError, match="unknown question ID"):
+        validate_answer_dataset_references(answer_dataset, retrieval_dataset)
+
+
+def test_validate_answer_dataset_references_rejects_missing_answer_question(
+    tmp_path: Path,
+) -> None:
+    data = _valid_dataset()
+    data["answers"] = data["answers"][:1]
+
+    answer_path = _write_dataset(tmp_path, data)
+    answer_dataset = load_answer_dataset(answer_path)
+    retrieval_dataset = load_dataset()
+
+    with pytest.raises(ValueError, match="missing question IDs"):
+        validate_answer_dataset_references(answer_dataset, retrieval_dataset)
+
+
+def test_validate_answer_dataset_references_rejects_behavior_mismatch(
+    tmp_path: Path,
+) -> None:
+    data = _valid_dataset()
+    data["answers"][0]["expected_behavior"] = "abstain"
+    data["answers"][0]["reference_answer"] = None
+    data["answers"][0]["required_facts"] = []
+    data["answers"][0]["expected_source_documents"] = []
+
+    answer_path = _write_dataset(tmp_path, data)
+    answer_dataset = load_answer_dataset(answer_path)
+    question_ids = {answer.question_id for answer in answer_dataset.answers}
+    retrieval_dataset = _load_matching_retrieval_dataset(question_ids)
+
+    with pytest.raises(ValueError, match="expected behavior mismatch"):
+        validate_answer_dataset_references(answer_dataset, retrieval_dataset)
+
+
+def test_validate_answer_dataset_references_rejects_document_mismatch(
+    tmp_path: Path,
+) -> None:
+    data = _valid_dataset()
+    data["answers"][0]["expected_source_documents"] = ["distributed_systems.md"]
+
+    answer_path = _write_dataset(tmp_path, data)
+    answer_dataset = load_answer_dataset(answer_path)
+    question_ids = {answer.question_id for answer in answer_dataset.answers}
+    retrieval_dataset = _load_matching_retrieval_dataset(question_ids)
+
+    with pytest.raises(ValueError, match="expected source documents mismatch"):
         validate_answer_dataset_references(answer_dataset, retrieval_dataset)

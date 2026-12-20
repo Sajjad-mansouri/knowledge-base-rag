@@ -172,13 +172,42 @@ def validate_answer_dataset_references(
     answer_dataset: AnswerEvaluationDataset,
     retrieval_dataset: EvaluationDataset,
 ) -> None:
-    """Ensure every answer case references an existing retrieval question."""
+    """Validate answer cases against their retrieval evaluation questions."""
 
-    retrieval_question_ids = {question.id for question in retrieval_dataset.questions}
+    retrieval_questions = {
+        question.id: question for question in retrieval_dataset.questions
+    }
+    answer_cases = {answer.question_id: answer for answer in answer_dataset.answers}
 
-    for answer in answer_dataset.answers:
-        if answer.question_id not in retrieval_question_ids:
+    missing_question_ids = retrieval_questions.keys() - answer_cases.keys()
+
+    if missing_question_ids:
+        raise ValueError(
+            "Answer evaluation dataset is missing question IDs: "
+            f"{sorted(missing_question_ids)!r}."
+        )
+    unknown_question_ids = answer_cases.keys() - retrieval_questions.keys()
+
+    if unknown_question_ids:
+        raise ValueError(
+            "Answer evaluation dataset references unknown question IDs: "
+            f"{sorted(unknown_question_ids)!r}."
+        )
+    for question_id, answer in answer_cases.items():
+        question = retrieval_questions[question_id]
+
+        expected_behavior = (
+            "abstain" if question.question_type == "unanswerable" else "answer"
+        )
+
+        if answer.expected_behavior != expected_behavior:
             raise ValueError(
-                f"Answer evaluation references unknown question ID: "
-                f"{answer.question_id!r}."
+                f"Answer evaluation expected behavior mismatch for "
+                f"question {question_id!r}."
+            )
+
+        if set(answer.expected_source_documents) != set(question.expected_documents):
+            raise ValueError(
+                f"Answer evaluation expected source documents mismatch for "
+                f"question {question_id!r}."
             )

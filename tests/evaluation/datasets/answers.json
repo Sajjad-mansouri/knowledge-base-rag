@@ -91,17 +91,16 @@
     },
     {
       "question_id": "redis_002",
-      "reference_answer": "Write-through caching updates both the cache and the primary data store as part of the application-level write flow. It helps keep cached values fresh but increases write latency because both storage systems must be updated. The application must also handle failures when one system succeeds and the other fails.",
+      "reference_answer": "Time To Live (TTL) defines how long a cache entry remains valid. After its TTL expires, Redis automatically makes the key eligible for expiration. TTL helps prevent cache entries from remaining stale indefinitely. However, expiration alone does not guarantee that the next request receives fresh data if the cache is repopulated from an outdated source. TTL should be selected based on data update frequency and the application's consistency requirements.",
       "required_facts": [
-        "Write-through updates the cache and primary data store in the same application-level write flow.",
-        "It helps keep cached values fresh.",
-        "It increases write latency because both storage systems must be updated.",
-        "The application must handle partial failures between the two storage systems."
+        "TTL defines how long a cache entry remains valid.",
+        "Redis automatically makes a key eligible for expiration after its TTL expires.",
+        "TTL helps prevent cached entries from remaining stale indefinitely.",
+        "Expiration alone does not guarantee that the next request receives fresh data.",
+        "TTL should be selected based on data update frequency and consistency requirements."
       ],
       "expected_behavior": "answer",
-      "expected_source_documents": [
-        "redis_and_caching.md"
-      ]
+      "expected_source_documents": ["redis_and_caching.md"]
     },
     {
       "question_id": "redis_003",
@@ -120,17 +119,18 @@
     },
     {
       "question_id": "redis_004",
-      "reference_answer": "Cache penetration occurs when requests repeatedly query records that do not exist in the database because missing results are not cached. Negative caching temporarily stores the fact that a record does not exist, reducing repeated database queries.",
+      "reference_answer": "TTL and cache invalidation are complementary strategies for keeping cached data reasonably fresh. TTL provides a time-based expiration limit, while explicit invalidation removes or updates cached data when the underlying source changes. Invalidation can happen after a successful database update or through event-driven mechanisms. However, invalidation may fail if the database update succeeds but cache deletion fails, allowing stale data to remain accessible. Short TTLs, retries, and event-driven invalidation can help recover from such failures.",
       "required_facts": [
-        "Cache penetration involves repeated requests for records that do not exist in the database.",
-        "Missing results that are not cached cause requests to reach the primary database repeatedly.",
-        "Negative caching temporarily caches the absence of a requested record.",
-        "Negative caching reduces repeated database queries for nonexistent records."
+        "TTL provides time-based expiration for cached entries.",
+        "Cache invalidation removes or updates cached data when the underlying source changes.",
+        "Explicit invalidation can occur after a successful database update.",
+        "Event-driven invalidation is another possible strategy.",
+        "Cache invalidation can fail even after the database update succeeds.",
+        "A failed cache deletion can leave stale data accessible.",
+        "Short TTLs, retries, or event-driven mechanisms can help handle invalidation failures."
       ],
       "expected_behavior": "answer",
-      "expected_source_documents": [
-        "redis_and_caching.md"
-      ]
+      "expected_source_documents": ["redis_and_caching.md"]
     },
     {
       "question_id": "redis_005",
@@ -185,68 +185,59 @@
     },
     {
       "question_id": "dist_003",
-      "reference_answer": "Exponential backoff increases the delay between consecutive retry attempts, reducing repeated requests during temporary failures. Jitter adds randomness to retry delays so clients are less likely to retry simultaneously. Retry policies should distinguish transient failures from permanent failures and enforce a maximum attempt count or deadline. After retries are exhausted, an operation may be marked as failed or moved to a dead-letter queue.",
+      "reference_answer": "The transactional outbox pattern solves the dual-write problem between a relational database and a message broker. It stores the business change and an outbox event in the same database transaction. A separate relay publishes unpublished events to the message broker and marks them as published after successful delivery. This prevents a successful database commit from being silently disconnected from message publication, although duplicate publication is still possible if the relay crashes after publishing but before recording the published state.",
       "required_facts": [
-        "Exponential backoff increases the delay between consecutive retry attempts.",
-        "Exponential backoff reduces repeated requests during temporary failures.",
-        "Jitter adds randomness to retry delays.",
-        "Jitter reduces synchronized retries by multiple clients.",
-        "Retry policies should distinguish transient failures from permanent failures.",
-        "Retries should have a maximum attempt count or deadline.",
-        "Exhausted retries may result in failure status or dead-letter queue handling."
-      ],
-      "expected_behavior": "answer",
-      "expected_source_documents": [
-        "distributed_systems.md"
-      ]
-    },
-    {
-      "question_id": "dist_004",
-      "reference_answer": "The transactional outbox pattern solves the dual-write problem between a relational database and a message broker. The business change and an outbox event are stored in the same database transaction. A separate relay publishes unpublished events to the broker and marks them as published after successful delivery. Because the relay may crash after publishing but before recording the published state, duplicate publication is possible, so consumers must support idempotent processing.",
-      "required_facts": [
-        "The transactional outbox pattern addresses the dual-write problem between a database and a message broker.",
+        "The transactional outbox pattern addresses the dual-write problem between a relational database and a message broker.",
         "The business change and outbox event are stored in the same database transaction.",
         "A separate relay reads and publishes unpublished outbox events.",
         "The relay marks events as published after successful delivery.",
-        "A relay crash after publication but before recording published state may cause duplicate publication.",
-        "Consumers must support idempotent processing."
+        "A relay crash after publishing but before recording the published state may cause duplicate publication."
       ],
       "expected_behavior": "answer",
-      "expected_source_documents": [
-        "distributed_systems.md"
-      ]
+      "expected_source_documents": ["distributed_systems.md"]
+    },
+    {
+      "question_id": "dist_004",
+      "reference_answer": "At-least-once delivery may deliver the same message multiple times. Consumers should therefore be idempotent so processing the same message repeatedly has the same intended effect as processing it once. Idempotency can be implemented by identifying repeated operations with an idempotency key, checking that key before executing a new operation, and enforcing its uniqueness with a database constraint. Persisting the idempotency record and business operation atomically helps prevent concurrent duplicate requests from performing the same operation.",
+      "required_facts": [
+        "At-least-once delivery may deliver the same message multiple times.",
+        "An idempotent operation has the same intended effect when executed multiple times as when executed once.",
+        "Consumers should handle duplicate messages safely.",
+        "An idempotency key can identify repeated requests as the same logical operation.",
+        "A database UNIQUE constraint can enforce idempotency key uniqueness within its defined scope.",
+        "Atomic persistence of the idempotency record and business operation helps prevent concurrent duplicate execution."
+      ],
+      "expected_behavior": "answer",
+      "expected_source_documents": ["distributed_systems.md"]
     },
     {
       "question_id": "dist_005",
-      "reference_answer": "Eventual consistency allows replicas or services to temporarily observe different versions of data. They are expected to converge if no new updates occur and communication continues successfully. Reliable delivery and recovery mechanisms are necessary because eventual consistency does not guarantee convergence by itself when updates or events are lost.",
+      "reference_answer": "Exponential backoff increases the delay between consecutive retry attempts, reducing repeated requests during temporary service failures. Jitter adds randomness to retry delays so multiple clients are less likely to retry simultaneously after an outage and create another load spike. A safe retry strategy should also distinguish transient failures from permanent failures and enforce a maximum attempt count or deadline.",
       "required_facts": [
-        "Eventual consistency permits temporary differences between replicas or services.",
-        "Replicas or services are expected to converge if no new updates occur and communication continues successfully.",
-        "Applications should define acceptable propagation delays.",
-        "Applications should define how stale data is presented and failed updates are retried.",
-        "Reliable delivery and recovery mechanisms are necessary for eventual consistency."
+        "Exponential backoff increases the delay between consecutive retry attempts.",
+        "Exponential backoff reduces repeated requests during temporary service failures.",
+        "Jitter adds randomness to retry delays.",
+        "Jitter reduces synchronized retries by multiple clients.",
+        "Retry strategies should distinguish transient errors from permanent errors.",
+        "Retries should have a maximum attempt count or deadline."
       ],
       "expected_behavior": "answer",
-      "expected_source_documents": [
-        "distributed_systems.md"
-      ]
+      "expected_source_documents": ["distributed_systems.md"]
     },
     {
       "question_id": "dist_006",
-      "reference_answer": "A circuit breaker protects a system from repeated calls to a failing or slow downstream service. In the closed state, requests are allowed and failures are monitored. In the open state, requests are rejected without calling the downstream service. In the half-open state, a limited number of test requests are allowed after a recovery interval. Successful tests close the circuit, while failed tests reopen it. Circuit breakers complement rather than replace timeouts and retry policies.",
+      "reference_answer": "The transactional outbox pattern prevents the dual-write problem by storing the business change and its corresponding outbox event in the same database transaction. A separate relay publishes unpublished events to the message broker and marks them as published after successful delivery. However, the relay may crash after publishing an event but before recording its published state, causing the event to be published more than once. At-least-once delivery can also produce duplicate messages, so consumers must support idempotent processing to ensure repeated deliveries have the same intended effect as one execution.",
       "required_facts": [
-        "A circuit breaker prevents repeated calls to an unhealthy downstream service.",
-        "The closed state allows requests and monitors failures.",
-        "The open state rejects requests without calling the downstream service.",
-        "The half-open state allows a limited number of test requests after a recovery interval.",
-        "Successful test requests return the circuit to the closed state.",
-        "Failed test requests return the circuit to the open state.",
-        "Circuit breakers do not replace timeouts or retry policies."
+        "The transactional outbox pattern addresses the dual-write problem between a database and a message broker.",
+        "The business change and outbox event are stored in the same database transaction.",
+        "A separate relay publishes unpublished outbox events.",
+        "A relay crash after publication but before recording the published state may cause duplicate publication.",
+        "At-least-once delivery may produce duplicate messages.",
+        "Consumers must support idempotent processing.",
+        "Idempotent processing ensures repeated deliveries have the same intended effect as one execution."
       ],
       "expected_behavior": "answer",
-      "expected_source_documents": [
-        "distributed_systems.md"
-      ]
+      "expected_source_documents": ["distributed_systems.md"]
     },
 
     {
@@ -281,49 +272,48 @@
     },
     {
       "question_id": "pg_003",
-      "reference_answer": "A covering index contains all columns required by a particular query. PostgreSQL may use an index-only scan when the index provides the requested values and the visibility map confirms that heap visibility checks can be avoided. The INCLUDE clause adds non-key columns to a B-Tree index without making them search or ordering keys.",
+      "reference_answer": "A partial index contains entries only for rows that satisfy a specified predicate. It is useful when queries frequently target a well-defined subset of a table, such as pending orders. Partial indexes can reduce index size and maintenance costs compared with indexing every row. PostgreSQL can use a partial index when it can establish that the query condition matches or implies the index predicate.",
       "required_facts": [
-        "A covering index contains all columns needed by a query.",
-        "PostgreSQL may use an index-only scan with a suitable covering index.",
-        "The visibility map determines whether heap visibility checks can be avoided.",
-        "The INCLUDE clause adds non-key columns to a B-Tree index.",
-        "Included columns are not used as search keys or ordering keys.",
-        "An index-only scan is not guaranteed merely because all requested columns are present in the index."
+        "A partial index contains entries only for rows satisfying a specified predicate.",
+        "A partial index can reduce index size compared with indexing every row.",
+        "A partial index can reduce index maintenance costs.",
+        "Partial indexes are useful when queries frequently target a well-defined subset of rows.",
+        "PostgreSQL must establish that the query condition matches or implies the partial index predicate."
       ],
       "expected_behavior": "answer",
-      "expected_source_documents": [
-        "postgresql_indexing.md"
-      ]
+      "expected_source_documents": ["postgresql_indexing.md"]
     },
     {
       "question_id": "pg_004",
-      "reference_answer": "A partial index contains entries only for rows satisfying a specified predicate. It can reduce index size and maintenance costs when queries repeatedly target a small, well-defined subset of rows. PostgreSQL can use it when the query condition matches or implies the partial index predicate.",
+      "reference_answer": "GIN stands for Generalized Inverted Index and is designed for values containing multiple searchable elements, such as arrays, JSONB documents, and full-text search vectors. GiST stands for Generalized Search Tree and provides a flexible framework for specialized operators and data types. GIN is generally suited to inverted lookup over contained elements, while GiST supports searches based on relationships such as overlap, containment, and spatial proximity.",
       "required_facts": [
-        "A partial index contains entries only for rows satisfying its predicate.",
-        "Partial indexes can reduce index size.",
-        "Partial indexes can reduce maintenance costs compared with indexing every row.",
-        "They are useful when queries frequently target a well-defined subset of rows.",
-        "PostgreSQL must establish that the query condition implies the partial index predicate."
+        "GIN stands for Generalized Inverted Index.",
+        "GIN is designed for values containing multiple searchable elements.",
+        "GIN supports use cases involving arrays, JSONB, and full-text search vectors.",
+        "GiST stands for Generalized Search Tree.",
+        "GiST supports specialized operators and data types.",
+        "GiST is commonly used for geometric data, range types, and spatial operations.",
+        "GIN is generally suited to inverted lookup over contained elements.",
+        "GiST supports relationship-based searches such as overlap, containment, and spatial proximity."
       ],
       "expected_behavior": "answer",
-      "expected_source_documents": [
-        "postgresql_indexing.md"
-      ]
+      "expected_source_documents": ["postgresql_indexing.md"]
     },
     {
       "question_id": "pg_005",
-      "reference_answer": "GIN stands for Generalized Inverted Index. It is designed for values containing multiple searchable elements, including arrays, JSONB documents, and full-text search vectors. A GIN index is commonly used for PostgreSQL full-text search by indexing a tsvector expression.",
+      "reference_answer": "EXPLAIN ANALYZE executes a SQL query and reports actual execution information alongside the query planner's estimates. Its output includes estimated cost, estimated rows, estimated row width, actual execution time, actual rows produced, and the number of loops for plan nodes. Comparing estimated and actual row counts can reveal inaccurate estimates, potentially caused by stale statistics or inaccurate selectivity estimates. EXPLAIN ANALYZE executes data-modifying statements unless they are safely wrapped in a transaction that is rolled back.",
       "required_facts": [
-        "GIN stands for Generalized Inverted Index.",
-        "GIN is suitable for values containing multiple searchable elements.",
-        "GIN supports use cases involving arrays and JSONB documents.",
-        "GIN is commonly used for PostgreSQL full-text search.",
-        "A GIN index can be created on a tsvector expression."
+        "EXPLAIN ANALYZE executes the query.",
+        "It reports actual execution information alongside planner estimates.",
+        "The plan includes estimated cost and estimated row counts.",
+        "The plan includes actual execution time and actual row counts.",
+        "The plan reports the number of loops for plan nodes.",
+        "Differences between estimated and actual row counts can reveal inaccurate estimates.",
+        "Stale statistics or inaccurate selectivity estimates can contribute to inaccurate estimates.",
+        "EXPLAIN ANALYZE executes data modifications unless safely rolled back in a transaction."
       ],
       "expected_behavior": "answer",
-      "expected_source_documents": [
-        "postgresql_indexing.md"
-      ]
+      "expected_source_documents": ["postgresql_indexing.md"]
     },
     {
       "question_id": "pg_006",
@@ -343,47 +333,51 @@
     },
     {
       "question_id": "pg_007",
-      "reference_answer": "EXPLAIN displays PostgreSQL's estimated execution plan without executing the query. EXPLAIN ANALYZE executes the query and reports actual execution information alongside planner estimates. For data-modifying statements, EXPLAIN ANALYZE performs the modification unless the statement is safely wrapped in a transaction that is rolled back.",
+      "reference_answer": "A composite index contains multiple indexed columns, and its column order determines which query conditions can use it effectively. A B-Tree composite index is most effective when query conditions constrain its leading columns. For example, an index on (customer_id, status) can efficiently support queries filtering by customer_id or by both columns, but a query filtering only by status may not benefit from it as effectively. PostgreSQL's query planner evaluates available execution strategies and selects a plan based on estimated costs, table statistics, selectivity, and estimated row counts.",
       "required_facts": [
-        "EXPLAIN displays the estimated execution plan.",
-        "EXPLAIN does not execute the query.",
-        "EXPLAIN ANALYZE executes the query.",
-        "EXPLAIN ANALYZE reports actual execution information alongside planner estimates.",
-        "EXPLAIN ANALYZE executes data modifications unless safely rolled back in a transaction."
+        "A composite index contains more than one indexed column.",
+        "Column order affects whether a composite index can efficiently support a query.",
+        "B-Tree composite indexes are most effective when query conditions constrain leading columns.",
+        "An index on (customer_id, status) supports queries filtering by customer_id or both columns.",
+        "A query filtering only by status may not effectively use an index led by customer_id.",
+        "PostgreSQL's query planner evaluates available execution strategies.",
+        "The planner considers estimated costs, table statistics, selectivity, and estimated row counts."
       ],
       "expected_behavior": "answer",
-      "expected_source_documents": [
-        "postgresql_indexing.md"
-      ]
+      "expected_source_documents": ["postgresql_indexing.md"]
     },
     {
       "question_id": "pg_008",
-      "reference_answer": "A sequential scan reads table pages in physical order and evaluates rows against the query condition. An index scan traverses an index to locate matching row references and retrieves the corresponding table rows. A bitmap scan collects matching row locations before visiting table pages and can reduce random heap access when many rows match.",
+      "reference_answer": "Index selectivity describes how effectively a condition narrows the number of matching rows. Highly selective conditions return a small fraction of a table and often make an index scan useful. Low-selectivity conditions may match a large portion of a table, making a sequential scan cheaper. PostgreSQL uses statistics collected by ANALYZE to estimate data distribution and query cardinality. Stale statistics can produce inaccurate row estimates and suboptimal execution plans. The planner also considers table size, physical correlation, cached pages, estimated I/O costs, and the number of rows that must be retrieved.",
       "required_facts": [
-        "A sequential scan reads table pages sequentially.",
-        "An index scan uses an index to locate matching row references.",
-        "An index scan retrieves corresponding table rows.",
-        "A bitmap scan collects matching row locations before visiting table pages.",
-        "A bitmap scan can reduce random heap access when many rows match.",
-        "PostgreSQL may choose a sequential scan even when a suitable index exists."
+        "Selectivity describes how effectively a condition narrows the number of matching rows.",
+        "A highly selective condition returns a small fraction of a table.",
+        "An index scan is often useful when a query retrieves a small subset of a large table.",
+        "A low-selectivity condition may match a large portion of a table.",
+        "A sequential scan may be cheaper when a query needs many rows.",
+        "PostgreSQL uses ANALYZE statistics to estimate data distribution and query cardinality.",
+        "Stale statistics can cause inaccurate row estimates and suboptimal execution plans.",
+        "The planner also considers table size, physical correlation, cached pages, and estimated I/O costs."
       ],
       "expected_behavior": "answer",
-      "expected_source_documents": [
-        "postgresql_indexing.md"
-      ]
+      "expected_source_documents": ["postgresql_indexing.md"]
     },
     {
       "question_id": "pg_009",
-      "reference_answer": "An ordinary index on a column may not be used effectively when a query applies a function to that column. For example, LOWER(email) may require an expression index defined on LOWER(email). Expression indexes allow PostgreSQL to index the result of the expression used by the query.",
+      "reference_answer": "EXPLAIN ANALYZE executes a query and reports actual execution information alongside planner estimates. Comparing estimated and actual row counts and execution times helps identify inaccurate estimates and expensive operations. An index may be ineffective when its definition does not match the query pattern, when a function is applied to an indexed column without a matching expression index, or when the planner determines that a sequential scan is cheaper. Developers should inspect query conditions, existing indexes, table statistics, and representative execution plans before changing index definitions. Possible improvements include creating a suitable expression or composite index, correcting stale statistics with ANALYZE, or removing unnecessary indexes when evidence shows they provide no meaningful benefit.",
       "required_facts": [
-        "Applying a function to an indexed column may prevent use of an ordinary index on that column.",
-        "An expression index can index the result of a function.",
-        "An index on LOWER(email) can support a query filtering with LOWER(email)."
+        "EXPLAIN ANALYZE reports actual execution information alongside planner estimates.",
+        "Comparing estimated and actual row counts can reveal inaccurate planner estimates.",
+        "Execution plans help identify expensive operations and ineffective indexes.",
+        "Applying a function to an indexed column may prevent use of an ordinary index.",
+        "A matching expression index can support queries that apply a function to an indexed column.",
+        "Stale statistics can lead to inaccurate row estimates and suboptimal execution plans.",
+        "Developers should inspect query patterns and existing indexes before creating new indexes.",
+        "ANALYZE can refresh statistics used by the query planner.",
+        "An index should not be assumed beneficial merely because it exists."
       ],
       "expected_behavior": "answer",
-      "expected_source_documents": [
-        "postgresql_indexing.md"
-      ]
+      "expected_source_documents": ["postgresql_indexing.md"]
     },
     {
       "question_id": "pg_010",
