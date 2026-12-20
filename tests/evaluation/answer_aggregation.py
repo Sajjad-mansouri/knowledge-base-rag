@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from tests.evaluation.answer_results import (
     AnswerEvaluationSummary,
     AnswerQuestionEvaluationResult,
@@ -6,6 +8,7 @@ from tests.evaluation.answer_results import (
 
 def aggregate_answer_results(
     results: tuple[AnswerQuestionEvaluationResult, ...],
+    evaluated_at: datetime,
 ) -> AnswerEvaluationSummary:
     """Aggregate per-question answer evaluation metrics."""
 
@@ -36,6 +39,7 @@ def aggregate_answer_results(
         return sum(values) / len(values)
 
     return AnswerEvaluationSummary(
+        evaluated_at=evaluated_at,
         total_questions=len(results),
         answerable_questions=answerable_questions,
         abstention_questions=abstention_questions,

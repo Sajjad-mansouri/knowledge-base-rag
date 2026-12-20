@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 import pytest
 
 from tests.evaluation.answer_aggregation import aggregate_answer_results
@@ -5,6 +7,8 @@ from tests.evaluation.answer_results import (
     AnswerQuestionEvaluationResult,
     RequiredFactResult,
 )
+
+EVALUATED_AT = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
 
 def create_result(
@@ -34,7 +38,7 @@ def test_aggregates_question_counts() -> None:
         create_result("q3", "abstain", "answer", None, None, False),
     )
 
-    summary = aggregate_answer_results(results)
+    summary = aggregate_answer_results(results, evaluated_at=EVALUATED_AT)
 
     assert summary.total_questions == 3
     assert summary.answerable_questions == 1
@@ -47,7 +51,7 @@ def test_calculates_mean_answer_metrics() -> None:
         create_result("q2", correctness=0.5, source_document_accuracy=0.5),
     )
 
-    summary = aggregate_answer_results(results)
+    summary = aggregate_answer_results(results, evaluated_at=EVALUATED_AT)
 
     assert summary.mean_correctness == pytest.approx(0.75)
     assert summary.mean_source_document_accuracy == pytest.approx(0.75)
@@ -61,7 +65,7 @@ def test_calculates_abstention_accuracy() -> None:
         create_result("q4", "answer", "answer", 1.0, 1.0, False),
     )
 
-    summary = aggregate_answer_results(results)
+    summary = aggregate_answer_results(results, evaluated_at=EVALUATED_AT)
 
     assert summary.abstention_accuracy == pytest.approx(2 / 3)
 
@@ -72,13 +76,13 @@ def test_ignores_none_metric_values() -> None:
         create_result("q2", correctness=None),
     )
 
-    summary = aggregate_answer_results(results)
+    summary = aggregate_answer_results(results, evaluated_at=EVALUATED_AT)
 
     assert summary.mean_correctness == 1.0
 
 
 def test_returns_zero_means_for_empty_results() -> None:
-    summary = aggregate_answer_results(())
+    summary = aggregate_answer_results((), evaluated_at=EVALUATED_AT)
 
     assert summary.total_questions == 0
     assert summary.answerable_questions == 0
@@ -92,6 +96,6 @@ def test_returns_zero_means_for_empty_results() -> None:
 def test_returns_zero_abstention_accuracy_without_abstention_cases() -> None:
     results = (create_result("q1"),)
 
-    summary = aggregate_answer_results(results)
+    summary = aggregate_answer_results(results, evaluated_at=EVALUATED_AT)
 
     assert summary.abstention_accuracy == 0.0

@@ -12,6 +12,7 @@ def main() -> None:
     summary = load_answer_results(results_path)
 
     print(f"Results loaded from: {results_path}")
+    print(f"Evaluated at: {summary.evaluated_at.isoformat()}")
     print(f"Total questions: {summary.total_questions}")
     print(f"Answerable questions: {summary.answerable_questions}")
     print(f"Abstention questions: {summary.abstention_questions}")

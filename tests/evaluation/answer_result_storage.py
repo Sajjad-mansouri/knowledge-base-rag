@@ -2,6 +2,7 @@
 
 import json
 import math
+from datetime import datetime
 from pathlib import Path
 
 from tests.evaluation.answer_dataset import EXPECTED_BEHAVIORS, ExpectedBehavior
@@ -11,7 +12,7 @@ from tests.evaluation.answer_results import (
     RequiredFactResult,
 )
 
-ANSWER_RESULTS_VERSION = 1
+ANSWER_RESULTS_VERSION = 2
 
 
 def _serialize_summary(summary: AnswerEvaluationSummary) -> dict[str, object]:
@@ -19,6 +20,7 @@ def _serialize_summary(summary: AnswerEvaluationSummary) -> dict[str, object]:
 
     return {
         "version": ANSWER_RESULTS_VERSION,
+        "evaluated_at": summary.evaluated_at.isoformat(),
         "metrics": {
             "total_questions": summary.total_questions,
             "answerable_questions": summary.answerable_questions,
@@ -313,6 +315,25 @@ def _validate_aggregate_metrics(
         raise ValueError("Persisted aggregate metrics do not match question results.")
 
 
+def _parse_evaluated_at(value: object) -> datetime:
+    """Parse and validate the evaluation timestamp."""
+
+    if not isinstance(value, str):
+        raise ValueError("Persisted answer results contain an invalid timestamp.")
+
+    try:
+        evaluated_at = datetime.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError(
+            "Persisted answer results contain an invalid timestamp."
+        ) from exc
+
+    if evaluated_at.tzinfo is None or evaluated_at.utcoffset() is None:
+        raise ValueError("Persisted answer results timestamp must be timezone-aware.")
+
+    return evaluated_at
+
+
 def load_answer_results(path: Path) -> AnswerEvaluationSummary:
     """Load and validate persisted answer evaluation results."""
 
@@ -321,10 +342,11 @@ def load_answer_results(path: Path) -> AnswerEvaluationSummary:
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError("Persisted answer results could not be read.") from exc
 
-    fields = {"version", "metrics", "results"}
+    fields = {"version", "evaluated_at", "metrics", "results"}
     artifact = _require_object(data, fields, "artifact")
 
     version = artifact["version"]
+    evaluated_at = _parse_evaluated_at(artifact["evaluated_at"])
     if (
         isinstance(version, bool)
         or not isinstance(version, int)
@@ -360,6 +382,7 @@ def load_answer_results(path: Path) -> AnswerEvaluationSummary:
     _validate_aggregate_metrics(metrics, results)
 
     return AnswerEvaluationSummary(
+        evaluated_at=evaluated_at,
         total_questions=metrics["total_questions"],
         answerable_questions=metrics["answerable_questions"],
         abstention_questions=metrics["abstention_questions"],

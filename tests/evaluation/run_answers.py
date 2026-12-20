@@ -1,6 +1,7 @@
 """Run the answer evaluation pipeline."""
 
 import asyncio
+from datetime import UTC, datetime
 
 from knowledge_base_rag.core.config import get_settings
 from knowledge_base_rag.embeddings.gemini import GeminiEmbeddingProvider
@@ -93,7 +94,10 @@ async def main() -> None:
 
                         results.append(evaluate_answer(case, response))
 
-                    summary = aggregate_answer_results(tuple(results))
+                    summary = aggregate_answer_results(
+                        tuple(results),
+                        evaluated_at=datetime.now(UTC),
+                    )
 
                     results_path = RESULTS_DIRECTORY / "answers.json"
                     save_answer_results(results_path, summary)
@@ -101,6 +105,7 @@ async def main() -> None:
                     print(f"Evaluation database: {EVALUATION_DATABASE_NAME}")
                     print(f"Loaded evaluation documents: {len(documents)}")
                     print(f"Total questions: {summary.total_questions}")
+                    print(f"Evaluated at: {summary.evaluated_at.isoformat()}")
                     print(f"Answerable questions: {summary.answerable_questions}")
                     print(f"Abstention questions: {summary.abstention_questions}")
                     print(f"Results saved to: {results_path}")

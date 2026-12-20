@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 
 from tests.evaluation.answer_dataset import ExpectedBehavior
 
@@ -29,6 +30,7 @@ class AnswerQuestionEvaluationResult:
 class AnswerEvaluationSummary:
     """Aggregated metrics for an answer evaluation run."""
 
+    evaluated_at: datetime
     total_questions: int
     answerable_questions: int
     abstention_questions: int

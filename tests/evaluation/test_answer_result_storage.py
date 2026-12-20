@@ -1,4 +1,5 @@
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -32,6 +33,7 @@ def create_summary() -> AnswerEvaluationSummary:
     )
 
     return AnswerEvaluationSummary(
+        evaluated_at=datetime(2026, 12, 20, 12, 0, tzinfo=UTC),
         total_questions=1,
         answerable_questions=1,
         abstention_questions=0,
@@ -47,6 +49,7 @@ def test_serializes_summary() -> None:
 
     assert data == {
         "version": ANSWER_RESULTS_VERSION,
+        "evaluated_at": "2026-12-20T12:00:00+00:00",
         "metrics": {
             "total_questions": 1,
             "answerable_questions": 1,
@@ -458,4 +461,55 @@ def test_rejects_non_integer_results_version(tmp_path, version) -> None:
     path.write_text(json.dumps(data), encoding="utf-8")
 
     with pytest.raises(ValueError, match="Unsupported answer results version"):
+        load_answer_results(path)
+
+
+@pytest.mark.parametrize(
+    "evaluated_at",
+    [
+        None,
+        123,
+        {},
+    ],
+)
+def test_rejects_non_string_evaluation_timestamp(
+    tmp_path,
+    evaluated_at: object,
+) -> None:
+    path = tmp_path / "answers.json"
+    data = _serialize_summary(create_summary())
+    data["evaluated_at"] = evaluated_at
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="invalid timestamp"):
+        load_answer_results(path)
+
+
+@pytest.mark.parametrize(
+    "evaluated_at",
+    [
+        "invalid",
+        "2026-13-40T12:00:00+00:00",
+    ],
+)
+def test_rejects_invalid_evaluation_timestamp(
+    tmp_path,
+    evaluated_at: str,
+) -> None:
+    path = tmp_path / "answers.json"
+    data = _serialize_summary(create_summary())
+    data["evaluated_at"] = evaluated_at
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="invalid timestamp"):
+        load_answer_results(path)
+
+
+def test_rejects_naive_evaluation_timestamp(tmp_path) -> None:
+    path = tmp_path / "answers.json"
+    data = _serialize_summary(create_summary())
+    data["evaluated_at"] = "2026-12-20T12:00:00"
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="timezone-aware"):
         load_answer_results(path)

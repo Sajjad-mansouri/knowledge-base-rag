@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from pathlib import Path
 
 from tests.evaluation.answer_results import (
@@ -21,6 +22,7 @@ def create_summary() -> AnswerEvaluationSummary:
     )
 
     return AnswerEvaluationSummary(
+        evaluated_at=datetime(2026, 12, 20, 12, 0, tzinfo=UTC),
         total_questions=1,
         answerable_questions=1,
         abstention_questions=0,
@@ -56,6 +58,7 @@ def test_reports_persisted_answer_results(tmp_path, monkeypatch, capsys) -> None
 
     assert loaded_paths == [expected_path]
     assert f"Results loaded from: {expected_path}" in output
+    assert "Evaluated at: 2026-12-20T12:00:00+00:00" in output
     assert "Total questions: 1" in output
     assert "Answerable questions: 1" in output
     assert "Abstention questions: 0" in output
