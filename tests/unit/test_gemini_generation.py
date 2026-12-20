@@ -162,7 +162,7 @@ def test_close_closes_async_client(fake_client) -> None:
     fake_client.aio.aclose.assert_awaited_once()
 
 
-def test_count_tokens_returns_count_and_uses_config(
+def test_count_tokens_returns_count_and_includes_system_instruction(
     monkeypatch,
     settings,
 ) -> None:
@@ -182,10 +182,10 @@ def test_count_tokens_returns_count_and_uses_config(
 
     call = client.aio.models.count_tokens.await_args
     assert call.kwargs["model"] == settings.gemini_generation_model
-    assert call.kwargs["contents"] == "What is RAG?"
-
-    config = call.kwargs["config"]
-    assert config.system_instruction == "Answer using the supplied context."
+    assert call.kwargs["contents"] == (
+        "Answer using the supplied context.\n\nWhat is RAG?"
+    )
+    assert "config" not in call.kwargs
 
 
 @pytest.mark.parametrize(

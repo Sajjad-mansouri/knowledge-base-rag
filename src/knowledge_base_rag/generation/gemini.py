@@ -94,10 +94,7 @@ class GeminiGenerationProvider(GenerationProvider, GenerationTokenCounter):
         try:
             response = await self._client.aio.models.count_tokens(
                 model=self._model,
-                contents=prompt,
-                config=types.CountTokensConfig(
-                    system_instruction=system_instruction,
-                ),
+                contents=f"{system_instruction}\n\n{prompt}",
             )
         except Exception as exc:
             raise GeminiGenerationError(
