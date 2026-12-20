@@ -27,7 +27,7 @@ def test_settings_use_default_values(monkeypatch) -> None:
     assert settings.max_upload_size_bytes == 20 * 1024 * 1024
     assert settings.max_docx_archive_files == 1000
     assert settings.max_docx_uncompressed_size_bytes == 100 * 1024 * 1024
-    assert settings.gemini_generation_model == "gemini-2.5-flash"
+    assert settings.gemini_generation_model == "gemini-3.5-flash-lite"
     assert settings.gemini_generation_temperature == 0.2
     assert settings.gemini_generation_max_output_tokens == 2048
     assert settings.rag_max_context_tokens == 8000

@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     environment: Literal["development", "testing", "production"] = "development"
     debug: bool = False
     gemini_api_key: SecretStr | None = None
-    gemini_generation_model: str = "gemini-2.5-flash"
+    gemini_generation_model: str = "gemini-3.5-flash-lite"
     gemini_generation_temperature: float = Field(
         default=0.2,
         ge=0.0,
