@@ -40,7 +40,7 @@ def aggregate_answer_results(
         answerable_questions=answerable_questions,
         abstention_questions=abstention_questions,
         mean_correctness=mean_metric("correctness_score"),
-        mean_citation_accuracy=mean_metric("citation_accuracy"),
+        mean_source_document_accuracy=mean_metric("source_document_accuracy"),
         abstention_accuracy=mean_metric(
             "abstention_correct",
             expected_behavior="abstain",

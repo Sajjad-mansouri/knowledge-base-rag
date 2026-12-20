@@ -12,7 +12,7 @@ def create_result(
     expected_behavior: str = "answer",
     actual_behavior: str = "answer",
     correctness: float | None = 1.0,
-    citation_accuracy: float | None = 1.0,
+    source_document_accuracy: float | None = 1.0,
     abstention_correct: bool | None = None,
 ) -> AnswerQuestionEvaluationResult:
     return AnswerQuestionEvaluationResult(
@@ -21,7 +21,7 @@ def create_result(
         actual_behavior=actual_behavior,
         required_fact_results=(RequiredFactResult("Fact one", True),),
         correctness_score=correctness,
-        citation_accuracy=citation_accuracy,
+        source_document_accuracy=source_document_accuracy,
         abstention_correct=abstention_correct,
     )
 
@@ -42,14 +42,14 @@ def test_aggregates_question_counts() -> None:
 
 def test_calculates_mean_answer_metrics() -> None:
     results = (
-        create_result("q1", correctness=1.0, citation_accuracy=1.0),
-        create_result("q2", correctness=0.5, citation_accuracy=0.5),
+        create_result("q1", correctness=1.0, source_document_accuracy=1.0),
+        create_result("q2", correctness=0.5, source_document_accuracy=0.5),
     )
 
     summary = aggregate_answer_results(results)
 
     assert summary.mean_correctness == pytest.approx(0.75)
-    assert summary.mean_citation_accuracy == pytest.approx(0.75)
+    assert summary.mean_source_document_accuracy == pytest.approx(0.75)
 
 
 def test_calculates_abstention_accuracy() -> None:
@@ -83,7 +83,7 @@ def test_returns_zero_means_for_empty_results() -> None:
     assert summary.answerable_questions == 0
     assert summary.abstention_questions == 0
     assert summary.mean_correctness == 0.0
-    assert summary.mean_citation_accuracy == 0.0
+    assert summary.mean_source_document_accuracy == 0.0
     assert summary.abstention_accuracy == 0.0
     assert summary.question_results == ()
 

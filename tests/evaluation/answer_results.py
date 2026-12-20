@@ -20,7 +20,7 @@ class AnswerQuestionEvaluationResult:
     actual_behavior: ExpectedBehavior
     required_fact_results: tuple[RequiredFactResult, ...]
     correctness_score: float | None
-    citation_accuracy: float | None
+    source_document_accuracy: float | None
     abstention_correct: bool | None
 
 
@@ -32,6 +32,6 @@ class AnswerEvaluationSummary:
     answerable_questions: int
     abstention_questions: int
     mean_correctness: float
-    mean_citation_accuracy: float
+    mean_source_document_accuracy: float
     abstention_accuracy: float
     question_results: tuple[AnswerQuestionEvaluationResult, ...]
