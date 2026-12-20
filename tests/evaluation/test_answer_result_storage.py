@@ -40,6 +40,7 @@ def create_summary() -> AnswerEvaluationSummary:
         mean_correctness=0.5,
         mean_source_document_accuracy=1.0,
         abstention_accuracy=0.0,
+        behavior_accuracy=1.0,
         question_results=(result,),
     )
 
@@ -57,6 +58,7 @@ def test_serializes_summary() -> None:
             "mean_correctness": 0.5,
             "mean_source_document_accuracy": 1.0,
             "abstention_accuracy": 0.0,
+            "behavior_accuracy": 1.0,
         },
         "results": [
             {

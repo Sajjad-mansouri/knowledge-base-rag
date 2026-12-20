@@ -12,7 +12,7 @@ from tests.evaluation.answer_results import (
     RequiredFactResult,
 )
 
-ANSWER_RESULTS_VERSION = 2
+ANSWER_RESULTS_VERSION = 3
 
 
 def _serialize_summary(summary: AnswerEvaluationSummary) -> dict[str, object]:
@@ -28,6 +28,7 @@ def _serialize_summary(summary: AnswerEvaluationSummary) -> dict[str, object]:
             "mean_correctness": summary.mean_correctness,
             "mean_source_document_accuracy": summary.mean_source_document_accuracy,
             "abstention_accuracy": summary.abstention_accuracy,
+            "behavior_accuracy": summary.behavior_accuracy,
         },
         "results": [
             {
@@ -237,6 +238,7 @@ def _parse_metrics(data: object) -> dict[str, int | float]:
         "mean_correctness",
         "mean_source_document_accuracy",
         "abstention_accuracy",
+        "behavior_accuracy",
     }
     metrics = _require_object(data, fields, "metrics")
 
@@ -274,6 +276,10 @@ def _parse_metrics(data: object) -> dict[str, int | float]:
             metrics["abstention_accuracy"],
             "abstention accuracy",
         ),
+        "behavior_accuracy": _require_score(
+            metrics["behavior_accuracy"],
+            "behavior accuracy",
+        ),
     }
 
 
@@ -299,6 +305,12 @@ def _validate_aggregate_metrics(
 
         return sum(values) / len(values) if values else 0.0
 
+    behavior_accuracy = (
+        sum(result.expected_behavior == result.actual_behavior for result in results)
+        / len(results)
+        if results
+        else 0.0
+    )
     expected_metrics = {
         "mean_correctness": mean_metric("correctness_score"),
         "mean_source_document_accuracy": mean_metric("source_document_accuracy"),
@@ -306,6 +318,7 @@ def _validate_aggregate_metrics(
             "abstention_correct",
             expected_behavior="abstain",
         ),
+        "behavior_accuracy": behavior_accuracy,
     }
 
     if any(
@@ -389,5 +402,6 @@ def load_answer_results(path: Path) -> AnswerEvaluationSummary:
         mean_correctness=metrics["mean_correctness"],
         mean_source_document_accuracy=metrics["mean_source_document_accuracy"],
         abstention_accuracy=metrics["abstention_accuracy"],
+        behavior_accuracy=metrics["behavior_accuracy"],
         question_results=results,
     )

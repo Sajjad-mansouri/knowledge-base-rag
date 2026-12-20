@@ -10,7 +10,9 @@ def format_answer_question_results(
         "Evaluation Method:",
         "- Correctness: Exact normalized phrase matching.",
         "- Source Document Accuracy: Expected document coverage.",
-        "- Abstention: Exact NO_CONTEXT_ANSWER matching.",
+        "- Behavior: Structured generation behavior (answer or abstain).",
+        "- Abstention Accuracy: Correct abstention decisions among "
+        "expected abstention questions.",
         "",
         "Question Results:",
         "",

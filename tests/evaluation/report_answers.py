@@ -18,6 +18,7 @@ def main() -> None:
     print(f"Abstention questions: {summary.abstention_questions}")
 
     print("\nAnswer Metrics:")
+    print(f"Behavior Accuracy: {summary.behavior_accuracy:.4f}")
     print(f"Mean Correctness: {summary.mean_correctness:.4f}")
     print(f"Mean Source Document Accuracy: {summary.mean_source_document_accuracy:.4f}")
     print(f"Abstention Accuracy: {summary.abstention_accuracy:.4f}")

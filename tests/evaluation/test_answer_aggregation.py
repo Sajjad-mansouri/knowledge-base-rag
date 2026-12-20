@@ -57,16 +57,18 @@ def test_calculates_mean_answer_metrics() -> None:
     assert summary.mean_source_document_accuracy == pytest.approx(0.75)
 
 
-def test_calculates_abstention_accuracy() -> None:
+def test_calculates_behavior_accuracy() -> None:
     results = (
         create_result("q1", "abstain", "abstain", None, None, True),
         create_result("q2", "abstain", "answer", None, None, False),
         create_result("q3", "abstain", "abstain", None, None, True),
-        create_result("q4", "answer", "answer", 1.0, 1.0, False),
+        create_result("q4", "answer", "answer", 1.0, 1.0, True),
+        create_result("q5", "answer", "abstain", 1.0, 1.0, False),
     )
 
     summary = aggregate_answer_results(results, evaluated_at=EVALUATED_AT)
 
+    assert summary.behavior_accuracy == pytest.approx(3 / 5)
     assert summary.abstention_accuracy == pytest.approx(2 / 3)
 
 
@@ -90,6 +92,7 @@ def test_returns_zero_means_for_empty_results() -> None:
     assert summary.mean_correctness == 0.0
     assert summary.mean_source_document_accuracy == 0.0
     assert summary.abstention_accuracy == 0.0
+    assert summary.behavior_accuracy == 0.0
     assert summary.question_results == ()
 
 
@@ -98,4 +101,13 @@ def test_returns_zero_abstention_accuracy_without_abstention_cases() -> None:
 
     summary = aggregate_answer_results(results, evaluated_at=EVALUATED_AT)
 
+    assert summary.abstention_accuracy == 0.0
+
+
+def test_returns_perfect_behavior_accuracy_without_abstention_cases() -> None:
+    results = (create_result("q1"),)
+
+    summary = aggregate_answer_results(results, evaluated_at=EVALUATED_AT)
+
+    assert summary.behavior_accuracy == 1.0
     assert summary.abstention_accuracy == 0.0

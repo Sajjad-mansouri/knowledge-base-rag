@@ -28,6 +28,7 @@ def create_summary() -> AnswerEvaluationSummary:
         abstention_questions=0,
         mean_correctness=1.0,
         mean_source_document_accuracy=1.0,
+        behavior_accuracy=1.0,
         abstention_accuracy=0.0,
         question_results=(result,),
     )

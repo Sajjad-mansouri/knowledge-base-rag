@@ -38,6 +38,12 @@ def aggregate_answer_results(
 
         return sum(values) / len(values)
 
+    behavior_accuracy = (
+        sum(result.expected_behavior == result.actual_behavior for result in results)
+        / len(results)
+        if results
+        else 0.0
+    )
     return AnswerEvaluationSummary(
         evaluated_at=evaluated_at,
         total_questions=len(results),
@@ -45,6 +51,7 @@ def aggregate_answer_results(
         abstention_questions=abstention_questions,
         mean_correctness=mean_metric("correctness_score"),
         mean_source_document_accuracy=mean_metric("source_document_accuracy"),
+        behavior_accuracy=behavior_accuracy,
         abstention_accuracy=mean_metric(
             "abstention_correct",
             expected_behavior="abstain",

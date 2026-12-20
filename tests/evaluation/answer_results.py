@@ -36,5 +36,6 @@ class AnswerEvaluationSummary:
     abstention_questions: int
     mean_correctness: float
     mean_source_document_accuracy: float
+    behavior_accuracy: float
     abstention_accuracy: float
     question_results: tuple[AnswerQuestionEvaluationResult, ...]

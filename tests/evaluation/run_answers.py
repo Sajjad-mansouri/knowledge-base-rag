@@ -111,6 +111,7 @@ async def main() -> None:
                     print(f"Results saved to: {results_path}")
 
                     print("\nAnswer Metrics:")
+                    print(f"Behavior Accuracy: {summary.behavior_accuracy:.4f}")
                     print(f"Mean Correctness: {summary.mean_correctness:.4f}")
                     print(
                         "Mean Source Document Accuracy: "
