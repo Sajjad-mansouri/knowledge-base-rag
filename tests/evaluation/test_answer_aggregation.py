@@ -17,6 +17,7 @@ def create_result(
 ) -> AnswerQuestionEvaluationResult:
     return AnswerQuestionEvaluationResult(
         question_id=question_id,
+        answer="Generated answer",
         expected_behavior=expected_behavior,
         actual_behavior=actual_behavior,
         required_fact_results=(RequiredFactResult("Fact one", True),),

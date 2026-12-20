@@ -22,6 +22,7 @@ def format_answer_question_results(
             f"expected={result.expected_behavior}, "
             f"actual={result.actual_behavior}"
         )
+        lines.append(f"  Answer: {result.answer}")
 
         if result.correctness_score is not None:
             lines.append(f"  Correctness: {result.correctness_score:.4f}")

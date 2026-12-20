@@ -8,6 +8,7 @@ from tests.evaluation.answer_results import (
 def test_formats_answerable_question_results() -> None:
     result = AnswerQuestionEvaluationResult(
         question_id="db_001",
+        answer="Transactions guarantee atomicity.",
         expected_behavior="answer",
         actual_behavior="answer",
         required_fact_results=(
@@ -27,11 +28,13 @@ def test_formats_answerable_question_results() -> None:
     assert "Required Fact [matched]: atomicity" in report
     assert "Required Fact [missing]: consistency" in report
     assert "Abstention Correct" not in report
+    assert "  Answer: Transactions guarantee atomicity." in report
 
 
 def test_formats_abstention_question_results() -> None:
     result = AnswerQuestionEvaluationResult(
         question_id="db_006",
+        answer="NO_CONTEXT_ANSWER",
         expected_behavior="abstain",
         actual_behavior="abstain",
         required_fact_results=(),
@@ -51,6 +54,7 @@ def test_formats_abstention_question_results() -> None:
 def test_formats_incorrect_abstention_question_results() -> None:
     result = AnswerQuestionEvaluationResult(
         question_id="pg_010",
+        answer="PostgreSQL uses Raft consensus.",
         expected_behavior="abstain",
         actual_behavior="answer",
         required_fact_results=(),

@@ -32,6 +32,7 @@ def evaluate_answer(
     if actual_behavior == "abstain":
         return AnswerQuestionEvaluationResult(
             question_id=case.question_id,
+            answer=response.answer,
             expected_behavior=case.expected_behavior,
             actual_behavior=actual_behavior,
             required_fact_results=(),
@@ -45,6 +46,7 @@ def evaluate_answer(
     if case.expected_behavior == "abstain":
         return AnswerQuestionEvaluationResult(
             question_id=case.question_id,
+            answer=response.answer,
             expected_behavior=case.expected_behavior,
             actual_behavior=actual_behavior,
             required_fact_results=(),
@@ -72,6 +74,7 @@ def evaluate_answer(
 
     return AnswerQuestionEvaluationResult(
         question_id=case.question_id,
+        answer=response.answer,
         expected_behavior=case.expected_behavior,
         actual_behavior=actual_behavior,
         required_fact_results=required_fact_results,

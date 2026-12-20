@@ -50,6 +50,7 @@ def test_evaluates_answer_with_all_required_facts_and_sources() -> None:
     result = evaluate_answer(case, response)
 
     assert result.question_id == "q1"
+    assert result.answer == response.answer
     assert result.expected_behavior == "answer"
     assert result.actual_behavior == "answer"
     assert result.correctness_score == 1.0
@@ -67,6 +68,7 @@ def test_calculates_partial_correctness_score() -> None:
 
     result = evaluate_answer(case, response)
 
+    assert result.answer == response.answer
     assert result.correctness_score == 0.5
     assert tuple(item.matched for item in result.required_fact_results) == (
         True,
@@ -92,6 +94,7 @@ def test_calculates_partial_source_document_accuracy() -> None:
 
     result = evaluate_answer(case, response)
 
+    assert result.answer == response.answer
     assert result.source_document_accuracy == 0.5
 
 
@@ -107,6 +110,7 @@ def test_ignores_additional_cited_documents() -> None:
 
     result = evaluate_answer(case, response)
 
+    assert result.answer == response.answer
     assert result.source_document_accuracy == 1.0
 
 
@@ -116,6 +120,7 @@ def test_evaluates_controlled_no_context_response_as_abstention() -> None:
 
     result = evaluate_answer(case, response)
 
+    assert result.answer == response.answer
     assert result.actual_behavior == "abstain"
     assert result.correctness_score is None
     assert result.source_document_accuracy is None
@@ -129,6 +134,7 @@ def test_detects_incorrect_abstention_for_answerable_question() -> None:
 
     result = evaluate_answer(case, response)
 
+    assert result.answer == response.answer
     assert result.actual_behavior == "abstain"
     assert result.correctness_score is None
     assert result.source_document_accuracy is None
@@ -144,6 +150,7 @@ def test_detects_answer_when_abstention_was_expected() -> None:
 
     result = evaluate_answer(case, response)
 
+    assert result.answer == response.answer
     assert result.actual_behavior == "answer"
     assert result.correctness_score is None
     assert result.source_document_accuracy is None

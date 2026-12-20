@@ -16,6 +16,7 @@ class AnswerQuestionEvaluationResult:
     """Evaluation metrics and details for one answer."""
 
     question_id: str
+    answer: str
     expected_behavior: ExpectedBehavior
     actual_behavior: ExpectedBehavior
     required_fact_results: tuple[RequiredFactResult, ...]
