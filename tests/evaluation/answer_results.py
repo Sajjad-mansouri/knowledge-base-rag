@@ -1,0 +1,37 @@
+from dataclasses import dataclass
+
+from tests.evaluation.answer_dataset import ExpectedBehavior
+
+
+@dataclass(frozen=True, slots=True)
+class RequiredFactResult:
+    """Evaluation result for one required fact."""
+
+    fact: str
+    matched: bool
+
+
+@dataclass(frozen=True, slots=True)
+class AnswerQuestionEvaluationResult:
+    """Evaluation metrics and details for one answer."""
+
+    question_id: str
+    expected_behavior: ExpectedBehavior
+    actual_behavior: ExpectedBehavior
+    required_fact_results: tuple[RequiredFactResult, ...]
+    correctness_score: float | None
+    citation_accuracy: float | None
+    abstention_correct: bool | None
+
+
+@dataclass(frozen=True, slots=True)
+class AnswerEvaluationSummary:
+    """Aggregated metrics for an answer evaluation run."""
+
+    total_questions: int
+    answerable_questions: int
+    abstention_questions: int
+    mean_correctness: float
+    mean_citation_accuracy: float
+    abstention_accuracy: float
+    question_results: tuple[AnswerQuestionEvaluationResult, ...]

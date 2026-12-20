@@ -1,0 +1,49 @@
+from tests.evaluation.answer_results import (
+    AnswerEvaluationSummary,
+    AnswerQuestionEvaluationResult,
+)
+
+
+def aggregate_answer_results(
+    results: tuple[AnswerQuestionEvaluationResult, ...],
+) -> AnswerEvaluationSummary:
+    """Aggregate per-question answer evaluation metrics."""
+
+    answerable_questions = sum(
+        result.expected_behavior == "answer" for result in results
+    )
+    abstention_questions = sum(
+        result.expected_behavior == "abstain" for result in results
+    )
+
+    def mean_metric(
+        attribute: str,
+        expected_behavior: str | None = None,
+    ) -> float:
+        values = [
+            value
+            for result in results
+            if (
+                expected_behavior is None
+                or result.expected_behavior == expected_behavior
+            )
+            and (value := getattr(result, attribute)) is not None
+        ]
+
+        if not values:
+            return 0.0
+
+        return sum(values) / len(values)
+
+    return AnswerEvaluationSummary(
+        total_questions=len(results),
+        answerable_questions=answerable_questions,
+        abstention_questions=abstention_questions,
+        mean_correctness=mean_metric("correctness_score"),
+        mean_citation_accuracy=mean_metric("citation_accuracy"),
+        abstention_accuracy=mean_metric(
+            "abstention_correct",
+            expected_behavior="abstain",
+        ),
+        question_results=results,
+    )
