@@ -1,3 +1,4 @@
+import asyncio
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -253,3 +254,46 @@ async def test_answer_wraps_generation_errors(
             question="What does the document describe?",
             document_ids=[uuid4()],
         )
+
+
+@pytest.mark.parametrize(
+    "stage",
+    ["retrieval", "context", "generation"],
+)
+@pytest.mark.asyncio
+async def test_answer_propagates_cancellation(
+    rag_service: RAGService,
+    retrieval_service: AsyncMock,
+    context_builder: AsyncMock,
+    generation_provider: AsyncMock,
+    retrieved_chunks: list[RetrievedChunk],
+    stage: str,
+) -> None:
+    if stage == "retrieval":
+        retrieval_service.search.side_effect = asyncio.CancelledError
+    else:
+        retrieval_service.search.return_value = retrieved_chunks
+
+    if stage == "context":
+        context_builder.build.side_effect = asyncio.CancelledError
+    elif stage == "generation":
+        context_builder.build.return_value = BuiltContext(
+            prompt="Question and source context.",
+            included_chunks=tuple(retrieved_chunks),
+            token_count=120,
+        )
+
+    if stage == "generation":
+        generation_provider.generate.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await rag_service.answer(
+            question="What does the document describe?",
+            document_ids=[uuid4()],
+        )
+
+    if stage == "retrieval":
+        context_builder.build.assert_not_awaited()
+        generation_provider.generate.assert_not_awaited()
+    elif stage == "context":
+        generation_provider.generate.assert_not_awaited()
