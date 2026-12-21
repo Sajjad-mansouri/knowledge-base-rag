@@ -813,6 +813,7 @@ def test_chat_does_not_allow_client_to_set_message_role(
     )
 
     assert response.status_code == 200
+    assert response.json()["sources"] == []
     conversation_application_service.answer.assert_awaited_once_with(
         conversation_id=conversation_id,
         question="What is RAG?",
@@ -843,3 +844,48 @@ def test_chat_rejects_whitespace_only_content(
 
     assert response.status_code == 422
     conversation_application_service.answer.assert_not_awaited()
+
+
+def test_chat_serializes_sources_with_unknown_page_number(
+    chat_client: TestClient,
+    conversation_application_service: AsyncMock,
+) -> None:
+    conversation_id = UUID("d8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+    message_id = UUID("a8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c")
+
+    message = SimpleNamespace(
+        id=message_id,
+        conversation_id=conversation_id,
+        role="assistant",
+        content="Generated answer.",
+        created_at=datetime.now(UTC),
+    )
+    source = SourceReference(
+        chunk_id=UUID("c8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c"),
+        document_id=UUID("b8f6c7d2-8e5a-4f3d-9c2a-1b7e6f5a4d3c"),
+        filename="architecture.docx",
+        chunk_index=0,
+        page_number=None,
+        similarity=0.9,
+    )
+    conversation_application_service.answer.return_value = ConversationAnswer(
+        message=message,
+        sources=(source,),
+    )
+
+    response = chat_client.post(
+        f"/api/v1/conversations/{conversation_id}/chat",
+        json={"content": "What is RAG?"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["sources"] == [
+        {
+            "chunk_id": str(source.chunk_id),
+            "document_id": str(source.document_id),
+            "filename": "architecture.docx",
+            "chunk_index": 0,
+            "page_number": None,
+            "similarity": 0.9,
+        }
+    ]
