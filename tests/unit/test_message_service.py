@@ -123,20 +123,32 @@ async def test_create_message_raises_when_conversation_not_found(
     session.commit.assert_not_awaited()
 
 
+@pytest.mark.parametrize(
+    "method_name",
+    [
+        "create_user_message",
+        "create_assistant_message",
+    ],
+)
 @pytest.mark.asyncio
 async def test_create_message_rolls_back_on_commit_failure(
     service: MessageService,
     session: AsyncMock,
     conversation: Conversation,
+    method_name: str,
 ) -> None:
     session.commit.side_effect = RuntimeError("Database error")
 
+    method = getattr(service, method_name)
+
     with pytest.raises(RuntimeError, match="Database error"):
-        await service.create_user_message(
+        await method(
             conversation_id=conversation.id,
             content="Hello",
         )
 
+    session.add.assert_called_once()
+    session.commit.assert_awaited_once()
     session.rollback.assert_awaited_once()
     session.refresh.assert_not_awaited()
 
