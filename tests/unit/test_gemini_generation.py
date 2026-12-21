@@ -325,3 +325,37 @@ def test_count_tokens_rejects_missing_token_count(monkeypatch) -> None:
                 prompt="Question",
             )
         )
+
+
+@pytest.mark.parametrize(
+    "total_tokens",
+    [
+        -1,
+        -100,
+        1.5,
+        "125",
+        True,
+        False,
+    ],
+)
+def test_count_tokens_rejects_invalid_token_count(
+    monkeypatch,
+    total_tokens,
+) -> None:
+    client = FakeGeminiClient(
+        count_tokens_response=SimpleNamespace(total_tokens=total_tokens)
+    )
+    monkeypatch.setattr(gemini.genai, "Client", lambda **kwargs: client)
+
+    provider = gemini.GeminiGenerationProvider(api_key=SecretStr("test-api-key"))
+
+    with pytest.raises(
+        gemini.GeminiGenerationError,
+        match="invalid token count",
+    ):
+        asyncio.run(
+            provider.count_tokens(
+                system_instruction="Follow the context.",
+                prompt="Question",
+            )
+        )

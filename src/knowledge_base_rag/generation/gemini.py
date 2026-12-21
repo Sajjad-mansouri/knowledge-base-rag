@@ -143,10 +143,16 @@ class GeminiGenerationProvider(GenerationProvider, GenerationTokenCounter):
                 "Gemini token counting request failed."
             ) from exc
 
-        if response.total_tokens is None:
+        total_tokens = response.total_tokens
+
+        if (
+            isinstance(total_tokens, bool)
+            or not isinstance(total_tokens, int)
+            or total_tokens < 0
+        ):
             raise GeminiGenerationError("Gemini returned an invalid token count.")
 
-        return response.total_tokens
+        return total_tokens
 
     async def close(self) -> None:
         """Close the underlying asynchronous Gemini client."""
