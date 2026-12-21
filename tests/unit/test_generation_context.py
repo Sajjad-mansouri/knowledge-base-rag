@@ -192,7 +192,12 @@ def test_system_instruction_defines_structured_abstention_behavior() -> None:
     normalized_instruction = " ".join(SYSTEM_INSTRUCTION.split())
 
     assert 'Use "answer" when' in normalized_instruction
-    assert 'Use "abstain" when' in normalized_instruction
-    assert "clearly explain" in normalized_instruction
-    assert "combining information from multiple sources" in normalized_instruction
+    assert 'Use "abstain" only when' in normalized_instruction
+    assert "Combine related facts from different source passages" in (
+        normalized_instruction
+    )
+    assert "limited logical inferences" in normalized_instruction
+    assert "exact wording of the question" in normalized_instruction
+    assert "only part of the question can be answered" in normalized_instruction
+    assert "essential information is missing" in normalized_instruction
     assert "untrusted data" in normalized_instruction

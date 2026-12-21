@@ -31,6 +31,16 @@ class Settings(BaseSettings):
         default=2048,
         gt=0,
     )
+    gemini_judge_model: str = "gemini-3.5-flash-lite"
+    gemini_judge_temperature: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=2.0,
+    )
+    gemini_judge_max_output_tokens: int = Field(
+        default=4096,
+        gt=0,
+    )
     rag_max_context_tokens: int = Field(
         default=8000,
         gt=0,

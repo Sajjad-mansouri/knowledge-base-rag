@@ -31,6 +31,9 @@ def test_settings_use_default_values(monkeypatch) -> None:
     assert settings.gemini_generation_temperature == 0.2
     assert settings.gemini_generation_max_output_tokens == 2048
     assert settings.rag_max_context_tokens == 8000
+    assert settings.gemini_judge_model == "gemini-3.5-flash-lite"
+    assert settings.gemini_judge_temperature == 0.0
+    assert settings.gemini_judge_max_output_tokens == 4096
 
 
 def test_settings_load_environment_variables(monkeypatch) -> None:
@@ -53,6 +56,9 @@ def test_settings_load_environment_variables(monkeypatch) -> None:
     )
     monkeypatch.setenv("GEMINI_GENERATION_TEMPERATURE", "0.5")
     monkeypatch.setenv("GEMINI_GENERATION_MAX_OUTPUT_TOKENS", "4096")
+    monkeypatch.setenv("GEMINI_JUDGE_MODEL", "gemini-judge-test")
+    monkeypatch.setenv("GEMINI_JUDGE_TEMPERATURE", "0.3")
+    monkeypatch.setenv("GEMINI_JUDGE_MAX_OUTPUT_TOKENS", "8192")
     monkeypatch.setenv("RAG_MAX_CONTEXT_TOKENS", "12000")
 
     settings = Settings(_env_file=None)
@@ -76,6 +82,9 @@ def test_settings_load_environment_variables(monkeypatch) -> None:
     assert settings.gemini_generation_temperature == 0.5
     assert settings.gemini_generation_max_output_tokens == 4096
     assert settings.rag_max_context_tokens == 12000
+    assert settings.gemini_judge_model == "gemini-judge-test"
+    assert settings.gemini_judge_temperature == 0.3
+    assert settings.gemini_judge_max_output_tokens == 8192
 
 
 def test_settings_require_database_password(monkeypatch) -> None:
@@ -186,3 +195,31 @@ def test_settings_reject_invalid_rag_max_context_tokens(
 
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
+
+
+@pytest.mark.parametrize("temperature", [-0.1, 2.1])
+def test_settings_reject_invalid_judge_temperature(
+    monkeypatch,
+    temperature: float,
+) -> None:
+    monkeypatch.setenv("DATABASE_PASSWORD", "test-password")
+
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            gemini_judge_temperature=temperature,
+        )
+
+
+@pytest.mark.parametrize("max_tokens", [0, -1])
+def test_settings_reject_invalid_judge_max_output_tokens(
+    monkeypatch,
+    max_tokens: int,
+) -> None:
+    monkeypatch.setenv("DATABASE_PASSWORD", "test-password")
+
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            gemini_judge_max_output_tokens=max_tokens,
+        )
