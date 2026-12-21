@@ -10,15 +10,18 @@ from tests.evaluation.answer_dataset import (
 from tests.evaluation.answer_result_storage import load_answer_results
 from tests.evaluation.dataset import load_dataset
 from tests.evaluation.loader import RESULTS_DIRECTORY
+from tests.evaluation.semantic_answer_checkpoint import SemanticAnswerCheckpoint
 from tests.evaluation.semantic_answer_judge import GeminiSemanticAnswerJudge
 from tests.evaluation.semantic_answer_result_storage import (
+    load_semantic_answer_checkpoint,
+    save_semantic_answer_checkpoint,
     save_semantic_answer_results,
 )
 from tests.evaluation.semantic_answer_runner import evaluate_semantic_answers
 
 
 async def main() -> None:
-    """Run semantic evaluation on previously generated answers."""
+    """Run resumable semantic evaluation on persisted answer results."""
 
     retrieval_dataset = load_dataset()
     answer_dataset = load_answer_dataset()
@@ -31,6 +34,16 @@ async def main() -> None:
     answer_results_path = RESULTS_DIRECTORY / "answers.json"
     answer_summary = load_answer_results(answer_results_path)
 
+    checkpoint_path = RESULTS_DIRECTORY / "semantic_answers.checkpoint.json"
+    results_path = RESULTS_DIRECTORY / "semantic_answers.json"
+
+    if checkpoint_path.exists():
+        checkpoint = load_semantic_answer_checkpoint(checkpoint_path)
+        print(f"Resuming from checkpoint: {checkpoint_path}")
+    else:
+        checkpoint = SemanticAnswerCheckpoint(completed_results=())
+        print("Starting a new semantic evaluation.")
+
     judge = GeminiSemanticAnswerJudge()
 
     try:
@@ -40,10 +53,15 @@ async def main() -> None:
             retrieval_dataset=retrieval_dataset,
             judge=judge,
             evaluated_at=datetime.now(UTC),
+            completed_results=checkpoint.completed_results,
+            checkpoint_callback=lambda completed: save_semantic_answer_checkpoint(
+                checkpoint_path,
+                SemanticAnswerCheckpoint(completed_results=completed),
+            ),
         )
 
-        results_path = RESULTS_DIRECTORY / "semantic_answers.json"
         save_semantic_answer_results(results_path, summary)
+        checkpoint_path.unlink(missing_ok=True)
 
         print(f"Loaded answer results: {answer_results_path}")
         print(f"Total questions: {summary.total_questions}")

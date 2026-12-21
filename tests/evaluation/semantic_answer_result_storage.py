@@ -5,6 +5,9 @@ import math
 from datetime import datetime
 from pathlib import Path
 
+from tests.evaluation.semantic_answer_checkpoint import (
+    SemanticAnswerCheckpoint,
+)
 from tests.evaluation.semantic_answer_results import (
     SEMANTIC_FACT_VERDICTS,
     SemanticAnswerEvaluationSummary,
@@ -395,3 +398,85 @@ def load_semantic_answer_results(
         uncertain_facts=metrics["uncertain_facts"],
         question_results=question_results,
     )
+
+
+def save_semantic_answer_checkpoint(
+    path: Path,
+    checkpoint: SemanticAnswerCheckpoint,
+) -> None:
+    """Atomically save completed semantic evaluation results."""
+
+    question_ids = [result.question_id for result in checkpoint.completed_results]
+    if len(question_ids) != len(set(question_ids)):
+        raise ValueError("Checkpoint contains duplicate question IDs.")
+
+    data = {
+        "version": SEMANTIC_ANSWER_RESULTS_VERSION,
+        "results": [
+            {
+                "question_id": result.question_id,
+                "fact_results": [
+                    {
+                        "fact": fact.fact,
+                        "verdict": fact.verdict,
+                        "reason": fact.reason,
+                    }
+                    for fact in result.fact_results
+                ],
+                "semantic_score": result.semantic_score,
+                "supported_count": result.supported_count,
+                "not_supported_count": result.not_supported_count,
+                "uncertain_count": result.uncertain_count,
+            }
+            for result in checkpoint.completed_results
+        ],
+    }
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = path.with_suffix(f"{path.suffix}.tmp")
+
+    try:
+        temporary_path.write_text(
+            json.dumps(data, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        temporary_path.replace(path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
+
+
+def load_semantic_answer_checkpoint(
+    path: Path,
+) -> SemanticAnswerCheckpoint:
+    """Load and validate completed semantic evaluation results."""
+
+    try:
+        artifact = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError("Unable to read semantic answer checkpoint.") from exc
+
+    data = _require_object(
+        artifact,
+        {"version", "results"},
+        "checkpoint",
+    )
+
+    version = data["version"]
+    if (
+        isinstance(version, bool)
+        or not isinstance(version, int)
+        or version != SEMANTIC_ANSWER_RESULTS_VERSION
+    ):
+        raise ValueError("Unsupported semantic answer checkpoint version.")
+
+    raw_results = data["results"]
+    if not isinstance(raw_results, list):
+        raise ValueError("Checkpoint question results must be a list.")
+
+    results = tuple(_parse_question_result(item) for item in raw_results)
+    question_ids = [result.question_id for result in results]
+
+    if len(question_ids) != len(set(question_ids)):
+        raise ValueError("Checkpoint contains duplicate question IDs.")
+
+    return SemanticAnswerCheckpoint(completed_results=results)

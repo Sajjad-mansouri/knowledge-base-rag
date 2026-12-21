@@ -3,10 +3,15 @@ from datetime import UTC, datetime
 
 import pytest
 
+from tests.evaluation.semantic_answer_checkpoint import (
+    SemanticAnswerCheckpoint,
+)
 from tests.evaluation.semantic_answer_result_storage import (
     SEMANTIC_ANSWER_RESULTS_VERSION,
     _serialize_summary,
+    load_semantic_answer_checkpoint,
     load_semantic_answer_results,
+    save_semantic_answer_checkpoint,
     save_semantic_answer_results,
 )
 from tests.evaluation.semantic_answer_results import (
@@ -256,3 +261,39 @@ def test_load_rejects_duplicate_question_ids(tmp_path) -> None:
 
     with pytest.raises(ValueError):
         load_semantic_answer_results(path)
+
+
+def test_save_and_load_semantic_answer_checkpoint(tmp_path) -> None:
+    path = tmp_path / "semantic_checkpoint.json"
+    summary = create_summary()
+    checkpoint = SemanticAnswerCheckpoint(
+        completed_results=summary.question_results[:1],
+    )
+
+    save_semantic_answer_checkpoint(path, checkpoint)
+    loaded = load_semantic_answer_checkpoint(path)
+
+    assert loaded == checkpoint
+
+
+def test_save_semantic_answer_checkpoint_atomically(tmp_path) -> None:
+    path = tmp_path / "nested" / "semantic_checkpoint.json"
+    checkpoint = SemanticAnswerCheckpoint(
+        completed_results=create_summary().question_results[:1],
+    )
+
+    save_semantic_answer_checkpoint(path, checkpoint)
+
+    assert path.exists()
+    assert not path.with_suffix(".json.tmp").exists()
+
+
+def test_load_rejects_duplicate_checkpoint_question_ids(tmp_path) -> None:
+    path = tmp_path / "semantic_checkpoint.json"
+    result = create_summary().question_results[0]
+    checkpoint = SemanticAnswerCheckpoint(
+        completed_results=(result, result),
+    )
+
+    with pytest.raises(ValueError, match="duplicate question IDs"):
+        save_semantic_answer_checkpoint(path, checkpoint)
