@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 from pydantic import SecretStr
 
-from tests.evaluation import semantic_answer_judge
+from evaluation.semantic import judge as semantic_answer_judge
 
 
 class FakeGeminiClient:
