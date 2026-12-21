@@ -86,3 +86,33 @@ def test_lifespan_does_not_start_when_embedding_creation_fails(
     ):
         with TestClient(app):
             pytest.fail("Application should not start.")
+
+
+def test_lifespan_closes_embedding_when_generation_close_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    embedding_provider = FakeEmbeddingProvider()
+    generation_provider = FakeGenerationProvider()
+
+    generation_provider.close.side_effect = RuntimeError(
+        "Generation provider shutdown failed."
+    )
+
+    monkeypatch.setattr(
+        "knowledge_base_rag.main.GeminiEmbeddingProvider",
+        lambda: embedding_provider,
+    )
+    monkeypatch.setattr(
+        "knowledge_base_rag.main.GeminiGenerationProvider",
+        lambda: generation_provider,
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Generation provider shutdown failed",
+    ):
+        with TestClient(app):
+            pass
+
+    generation_provider.close.assert_awaited_once()
+    embedding_provider.close.assert_awaited_once()
