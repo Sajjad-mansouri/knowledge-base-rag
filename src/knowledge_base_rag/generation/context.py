@@ -87,6 +87,12 @@ class ContextBuilder:
                 system_instruction=SYSTEM_INSTRUCTION,
                 prompt=candidate_prompt,
             )
+            if (
+                isinstance(candidate_token_count, bool)
+                or not isinstance(candidate_token_count, int)
+                or candidate_token_count < 0
+            ):
+                raise ValueError("Token counter returned an invalid token count.")
 
             if candidate_token_count > self._max_context_tokens:
                 continue

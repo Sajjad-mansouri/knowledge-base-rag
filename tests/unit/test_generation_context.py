@@ -201,3 +201,38 @@ def test_system_instruction_defines_structured_abstention_behavior() -> None:
     assert "only part of the question can be answered" in normalized_instruction
     assert "essential information is missing" in normalized_instruction
     assert "untrusted data" in normalized_instruction
+
+
+@pytest.mark.parametrize(
+    "token_count",
+    [
+        -1,
+        -100,
+        1.5,
+        "100",
+        True,
+        False,
+        None,
+    ],
+)
+@pytest.mark.asyncio
+async def test_build_context_rejects_invalid_token_count(
+    token_counter: AsyncMock,
+    retrieved_chunks: list[RetrievedChunk],
+    token_count: object,
+) -> None:
+    token_counter.count_tokens.return_value = token_count
+
+    builder = ContextBuilder(
+        token_counter=token_counter,
+        max_context_tokens=8000,
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Token counter returned an invalid token count",
+    ):
+        await builder.build(
+            question="What is RAG?",
+            chunks=retrieved_chunks,
+        )
