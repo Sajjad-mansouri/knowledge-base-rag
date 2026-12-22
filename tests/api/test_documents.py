@@ -259,3 +259,34 @@ def test_process_document_returns_internal_server_error(
     assert "Sensitive internal error details." not in response.text
 
     document_processing_service.process_document.assert_awaited_once()
+
+
+def test_upload_document_does_not_expose_internal_errors(
+    document_service: AsyncMock,
+) -> None:
+    document_service.upload_document.side_effect = RuntimeError(
+        "Sensitive internal error details."
+    )
+
+    async def override_document_service() -> AsyncMock:
+        return document_service
+
+    app.dependency_overrides[get_document_service] = override_document_service
+
+    try:
+        with TestClient(app, raise_server_exceptions=False) as client:
+            response = client.post(
+                "/api/v1/documents",
+                files={
+                    "file": (
+                        "sample.pdf",
+                        b"document-content",
+                        "application/pdf",
+                    )
+                },
+            )
+    finally:
+        app.dependency_overrides.pop(get_document_service, None)
+
+    assert response.status_code == 500
+    assert "Sensitive internal error details." not in response.text
