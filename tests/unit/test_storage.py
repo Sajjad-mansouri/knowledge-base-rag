@@ -1,3 +1,5 @@
+import asyncio
+import threading
 from pathlib import Path
 
 import pytest
@@ -131,3 +133,77 @@ async def test_read_rejects_path_outside_storage_root(
         await storage.read(external_file)
 
     assert external_file.is_file()
+
+
+@pytest.mark.asyncio
+async def test_save_removes_file_when_cancelled_during_write(
+    storage: LocalStorage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    content = b"test document content"
+    write_started = threading.Event()
+    write_finished = threading.Event()
+    allow_write = threading.Event()
+
+    def blocking_save(destination: Path, file_content: bytes) -> None:
+        write_started.set()
+
+        try:
+            allow_write.wait(timeout=5)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(file_content)
+        finally:
+            write_finished.set()
+
+    monkeypatch.setattr(storage, "_save_file", blocking_save)
+
+    task = asyncio.create_task(
+        storage.save(content, "document.pdf"),
+    )
+
+    try:
+        assert await asyncio.to_thread(write_started.wait, 5)
+
+        task.cancel()
+        await asyncio.sleep(0)
+    finally:
+        allow_write.set()
+
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert await asyncio.to_thread(write_finished.wait, 5)
+    assert list(storage.root.iterdir()) == []
+
+
+@pytest.mark.asyncio
+async def test_save_preserves_cancellation_when_cleanup_fails(
+    storage: LocalStorage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    write_started = threading.Event()
+    allow_write = threading.Event()
+
+    def blocking_save(destination: Path, content: bytes) -> None:
+        write_started.set()
+        allow_write.wait(timeout=5)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(content)
+
+    def failing_delete(path: Path) -> None:
+        raise OSError("Cleanup failed.")
+
+    monkeypatch.setattr(storage, "_save_file", blocking_save)
+    monkeypatch.setattr(storage, "_delete_file", failing_delete)
+
+    task = asyncio.create_task(storage.save(b"content", "document.pdf"))
+
+    try:
+        assert await asyncio.to_thread(write_started.wait, 5)
+        task.cancel()
+        await asyncio.sleep(0)
+    finally:
+        allow_write.set()
+
+    with pytest.raises(asyncio.CancelledError):
+        await task

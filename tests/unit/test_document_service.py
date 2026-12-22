@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 from io import BytesIO
 from pathlib import Path
@@ -161,3 +162,50 @@ async def test_upload_document_does_not_create_record_when_storage_save_fails(
 
     session.add.assert_not_called()
     session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_upload_document_cleans_up_when_commit_is_cancelled(
+    service: DocumentService,
+    session: AsyncMock,
+    storage: LocalStorage,
+) -> None:
+    content = create_pdf()
+    session.commit.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.upload_document(
+            content=content,
+            filename="report.pdf",
+            content_type="application/pdf",
+        )
+
+    session.add.assert_called_once()
+    session.rollback.assert_awaited_once()
+    session.refresh.assert_not_awaited()
+
+    assert list(storage.root.iterdir()) == []
+
+
+@pytest.mark.asyncio
+async def test_upload_document_deletes_file_when_rollback_is_cancelled(
+    service: DocumentService,
+    session: AsyncMock,
+    storage: LocalStorage,
+) -> None:
+    content = create_pdf()
+
+    session.commit.side_effect = asyncio.CancelledError
+    session.rollback.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.upload_document(
+            content=content,
+            filename="report.pdf",
+            content_type="application/pdf",
+        )
+
+    session.rollback.assert_awaited_once()
+    session.refresh.assert_not_awaited()
+
+    assert list(storage.root.iterdir()) == []

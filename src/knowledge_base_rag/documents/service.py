@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 from pathlib import Path
 
@@ -45,17 +46,28 @@ class DocumentService:
             self.session.add(document)
             await self.session.commit()
             await self.session.refresh(document)
+
+        except asyncio.CancelledError:
+            await self._cleanup_failed_upload(file_path)
+            raise
+
         except Exception:
-            try:
-                await self.session.rollback()
-            except Exception:
-                pass
-
-            try:
-                await self.storage.delete(file_path)
-            except Exception:
-                pass
-
+            await self._cleanup_failed_upload(file_path)
             raise
 
         return document
+
+    async def _cleanup_failed_upload(self, file_path: Path) -> None:
+        try:
+            await self.session.rollback()
+        except asyncio.CancelledError:
+            pass
+        except Exception:
+            pass
+
+        try:
+            await self.storage.delete(file_path)
+        except asyncio.CancelledError:
+            pass
+        except Exception:
+            pass

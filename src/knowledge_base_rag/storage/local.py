@@ -14,7 +14,26 @@ class LocalStorage:
         stored_filename = f"{uuid.uuid4().hex}{suffix}"
         destination = self.root / stored_filename
 
-        await asyncio.to_thread(self._save_file, destination, content)
+        save_task = asyncio.create_task(
+            asyncio.to_thread(self._save_file, destination, content)
+        )
+
+        try:
+            await asyncio.shield(save_task)
+        except asyncio.CancelledError:
+            try:
+                await save_task
+            except Exception:
+                pass
+            finally:
+                try:
+                    await asyncio.to_thread(
+                        self._delete_file,
+                        destination,
+                    )
+                except Exception:
+                    pass
+            raise
 
         return destination
 
