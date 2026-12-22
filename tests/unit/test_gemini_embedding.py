@@ -1,3 +1,4 @@
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -50,8 +51,6 @@ def fake_client(monkeypatch, embedding_response):
 def test_embed_documents_normalizes_vectors(fake_client) -> None:
     provider = gemini.GeminiEmbeddingProvider(api_key=SecretStr("test-api-key"))
 
-    import asyncio
-
     embeddings = asyncio.run(
         provider.embed_documents(["First document", "Second document"])
     )
@@ -76,8 +75,6 @@ def test_embed_query_uses_retrieval_query_task_type(
 
     provider = gemini.GeminiEmbeddingProvider(api_key=SecretStr("test-api-key"))
 
-    import asyncio
-
     embedding = asyncio.run(provider.embed_query("What is RAG?"))
 
     assert len(embedding) == gemini.EMBEDDING_DIMENSIONS
@@ -91,8 +88,6 @@ def test_embed_documents_returns_empty_list_without_api_call(
     fake_client,
 ) -> None:
     provider = gemini.GeminiEmbeddingProvider(api_key=SecretStr("test-api-key"))
-
-    import asyncio
 
     assert asyncio.run(provider.embed_documents([])) == []
 
@@ -118,16 +113,12 @@ def test_invalid_embedding_vectors_are_rejected(
 
     provider = gemini.GeminiEmbeddingProvider(api_key=SecretStr("test-api-key"))
 
-    import asyncio
-
     with pytest.raises(gemini.GeminiEmbeddingError):
         asyncio.run(provider.embed_query("test"))
 
 
 def test_embed_query_rejects_empty_text(fake_client) -> None:
     provider = gemini.GeminiEmbeddingProvider(api_key=SecretStr("test-api-key"))
-
-    import asyncio
 
     with pytest.raises(ValueError, match="must not be empty"):
         asyncio.run(provider.embed_query("  "))
@@ -139,16 +130,12 @@ def test_gemini_api_errors_are_wrapped(monkeypatch) -> None:
 
     provider = gemini.GeminiEmbeddingProvider(api_key=SecretStr("test-api-key"))
 
-    import asyncio
-
     with pytest.raises(gemini.GeminiEmbeddingError):
         asyncio.run(provider.embed_query("test"))
 
 
 def test_close_closes_async_client(fake_client) -> None:
     provider = gemini.GeminiEmbeddingProvider(api_key=SecretStr("test-api-key"))
-
-    import asyncio
 
     asyncio.run(provider.close())
 
@@ -176,8 +163,6 @@ def test_count_tokens_returns_total_tokens(monkeypatch) -> None:
 
     provider = gemini.GeminiEmbeddingProvider(api_key=SecretStr("test-api-key"))
 
-    import asyncio
-
     result = asyncio.run(provider.count_tokens("What is RAG?"))
 
     assert result == 42
@@ -189,8 +174,6 @@ def test_count_tokens_returns_total_tokens(monkeypatch) -> None:
 
 def test_count_tokens_rejects_empty_text(fake_client) -> None:
     provider = gemini.GeminiEmbeddingProvider(api_key=SecretStr("test-api-key"))
-
-    import asyncio
 
     with pytest.raises(ValueError, match="must not be empty"):
         asyncio.run(provider.count_tokens("  "))
@@ -211,8 +194,6 @@ def test_count_tokens_rejects_invalid_count(
 
     provider = gemini.GeminiEmbeddingProvider(api_key=SecretStr("test-api-key"))
 
-    import asyncio
-
     with pytest.raises(
         gemini.GeminiEmbeddingError,
         match="invalid token count",
@@ -226,10 +207,38 @@ def test_count_tokens_wraps_api_errors(monkeypatch) -> None:
 
     provider = gemini.GeminiEmbeddingProvider(api_key=SecretStr("test-api-key"))
 
-    import asyncio
-
     with pytest.raises(
         gemini.GeminiEmbeddingError,
         match="token counting request failed",
     ):
         asyncio.run(provider.count_tokens("Some text"))
+
+
+@pytest.mark.parametrize(
+    "operation",
+    ["embed_documents", "embed_query", "count_tokens"],
+)
+@pytest.mark.asyncio
+async def test_provider_propagates_cancellation(
+    monkeypatch,
+    operation: str,
+) -> None:
+    client = FakeGeminiClient(
+        error=(
+            asyncio.CancelledError()
+            if operation in ("embed_documents", "embed_query")
+            else None
+        ),
+        token_error=(asyncio.CancelledError() if operation == "count_tokens" else None),
+    )
+    monkeypatch.setattr(gemini.genai, "Client", lambda **kwargs: client)
+
+    provider = gemini.GeminiEmbeddingProvider(api_key=SecretStr("test-api-key"))
+
+    with pytest.raises(asyncio.CancelledError):
+        if operation == "embed_documents":
+            await provider.embed_documents(["Document"])
+        elif operation == "embed_query":
+            await provider.embed_query("Question")
+        else:
+            await provider.count_tokens("Text")
