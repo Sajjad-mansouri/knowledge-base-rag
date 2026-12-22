@@ -1,5 +1,7 @@
+import zlib
 from io import BytesIO
 from types import SimpleNamespace
+from unittest.mock import patch
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import pytest
@@ -367,5 +369,20 @@ def test_validate_docx_rejects_duplicate_archive_entries() -> None:
     with pytest.raises(InvalidDocumentError, match="duplicate"):
         validate_docx_file(
             content=buffer.getvalue(),
+            filename="document.docx",
+        )
+
+
+def test_validate_docx_wraps_decompression_error() -> None:
+    content = create_docx()
+
+    with (
+        patch("knowledge_base_rag.documents.validator.ZipFile.read") as mock_read,
+        pytest.raises(InvalidDocumentError, match="corrupted or cannot be read"),
+    ):
+        mock_read.side_effect = zlib.error("Invalid compressed data")
+
+        validate_docx_file(
+            content=content,
             filename="document.docx",
         )

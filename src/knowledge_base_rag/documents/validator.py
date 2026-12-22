@@ -1,3 +1,4 @@
+import zlib
 from io import BytesIO
 from pathlib import Path
 from xml.etree import ElementTree
@@ -200,6 +201,8 @@ def validate_docx_file(
         OSError,
         RuntimeError,
         EOFError,
+        zlib.error,
+        NotImplementedError,
     ) as exc:
         raise InvalidDocumentError(
             "The DOCX file is corrupted or cannot be read."
