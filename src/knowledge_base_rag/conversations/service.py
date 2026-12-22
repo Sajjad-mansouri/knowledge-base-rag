@@ -1,3 +1,4 @@
+import asyncio
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -114,6 +115,14 @@ class ConversationService:
         try:
             result = await self.session.execute(statement)
             await self.session.commit()
+        except asyncio.CancelledError:
+            try:
+                await self.session.rollback()
+            except asyncio.CancelledError:
+                pass
+            except Exception:
+                pass
+            raise
         except Exception:
             await self.session.rollback()
             raise

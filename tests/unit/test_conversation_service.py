@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 from uuid import UUID, uuid4
@@ -318,6 +319,53 @@ async def test_attach_document_rolls_back_on_database_error(
 
     session.rollback.assert_awaited_once()
     session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stage", ["execute", "commit"])
+async def test_attach_document_propagates_cancellation(
+    service: ConversationService,
+    session: AsyncMock,
+    conversation: Conversation,
+    document: Document,
+    stage: str,
+) -> None:
+    if stage == "execute":
+        session.execute.side_effect = asyncio.CancelledError
+    else:
+        session.commit.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.attach_document(
+            conversation_id=conversation.id,
+            document_id=document.id,
+        )
+
+    if stage == "execute":
+        session.commit.assert_not_awaited()
+    else:
+        session.commit.assert_awaited_once()
+
+    session.rollback.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_attach_document_preserves_cancellation_when_rollback_is_cancelled(
+    service: ConversationService,
+    session: AsyncMock,
+    conversation: Conversation,
+    document: Document,
+) -> None:
+    session.commit.side_effect = asyncio.CancelledError
+    session.rollback.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.attach_document(
+            conversation_id=conversation.id,
+            document_id=document.id,
+        )
+
+    session.rollback.assert_awaited_once()
 
 
 @pytest.mark.asyncio
