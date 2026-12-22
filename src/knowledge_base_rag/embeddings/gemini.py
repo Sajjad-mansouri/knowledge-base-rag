@@ -45,7 +45,11 @@ class GeminiEmbeddingProvider(TokenCounter):
         except Exception as exc:
             raise GeminiEmbeddingError("Gemini token counting request failed.") from exc
 
-        if response.total_tokens is None or response.total_tokens < 0:
+        if (
+            not isinstance(response.total_tokens, int)
+            or isinstance(response.total_tokens, bool)
+            or response.total_tokens < 0
+        ):
             raise GeminiEmbeddingError("Gemini returned an invalid token count.")
 
         return response.total_tokens

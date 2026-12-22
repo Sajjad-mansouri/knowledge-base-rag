@@ -198,7 +198,10 @@ def test_count_tokens_rejects_empty_text(fake_client) -> None:
     fake_client.aio.models.count_tokens.assert_not_awaited()
 
 
-@pytest.mark.parametrize("total_tokens", [None, -1])
+@pytest.mark.parametrize(
+    "total_tokens",
+    [None, -1, True, False, 42.0, "42"],
+)
 def test_count_tokens_rejects_invalid_count(
     monkeypatch,
     total_tokens,
