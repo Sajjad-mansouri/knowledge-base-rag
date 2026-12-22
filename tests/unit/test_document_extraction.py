@@ -1,3 +1,4 @@
+import asyncio
 from io import BytesIO
 from unittest.mock import Mock
 
@@ -61,6 +62,22 @@ def test_extract_pdf_returns_extracted_text(
     assert result.full_text == "First page\n\nSecond page"
     assert result.pages[0].text == "First page"
     assert result.pages[1].text == "Second page"
+
+
+def test_extract_pdf_propagates_cancellation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    page = Mock()
+    page.extract_text.side_effect = asyncio.CancelledError
+
+    reader = Mock()
+    reader.is_encrypted = False
+    reader.pages = [page]
+
+    monkeypatch.setattr(extraction, "PdfReader", lambda *args, **kwargs: reader)
+
+    with pytest.raises(asyncio.CancelledError):
+        extract_pdf(b"pdf-content")
 
 
 def test_extract_pdf_rejects_encrypted_pdf(
@@ -130,6 +147,18 @@ def test_extract_docx_returns_empty_document_without_text() -> None:
 
     assert result.pages == ()
     assert result.full_text == ""
+
+
+def test_extract_docx_propagates_cancellation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    document = Mock()
+    document.element.body.iterchildren.side_effect = asyncio.CancelledError
+
+    monkeypatch.setattr(extraction, "DocxDocument", lambda *args: document)
+
+    with pytest.raises(asyncio.CancelledError):
+        extract_docx(b"docx-content")
 
 
 def test_extract_docx_rejects_corrupted_document() -> None:
