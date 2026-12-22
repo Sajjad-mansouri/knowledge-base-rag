@@ -174,6 +174,12 @@ def validate_docx_file(
                     "The DOCX document XML has an invalid structure."
                 )
 
+            body_element = document_root.find(f"{word_namespace}body")
+
+            if body_element is None:
+                raise InvalidDocumentError(
+                    "The DOCX document XML is missing the required body element."
+                )
             expected_content_type = (
                 "application/vnd.openxmlformats-officedocument."
                 "wordprocessingml.document.main+xml"

@@ -243,6 +243,19 @@ def test_validate_rejects_invalid_docx_document_structure() -> None:
         )
 
 
+def test_validate_rejects_docx_without_body_element() -> None:
+    document_xml = """\
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+</w:document>
+"""
+
+    with pytest.raises(InvalidDocumentError, match="body"):
+        validate_docx_file(
+            content=create_docx(document_xml=document_xml),
+            filename="document.docx",
+        )
+
+
 def test_validate_rejects_invalid_docx_content_type() -> None:
     content_types_xml = """\
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
