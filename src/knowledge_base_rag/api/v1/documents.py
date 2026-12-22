@@ -40,7 +40,7 @@ async def upload_document(
 
     if len(content) > max_size:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail="The uploaded file exceeds the maximum allowed size.",
         )
 
@@ -53,7 +53,7 @@ async def upload_document(
 
     except DocumentTooLargeError as exc:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=str(exc),
         ) from exc
 

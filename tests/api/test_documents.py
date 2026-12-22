@@ -50,11 +50,15 @@ def client(
         override_document_processing_service
     )
 
-    with TestClient(app) as test_client:
-        yield test_client
-
-    app.dependency_overrides.pop(get_document_service, None)
-    app.dependency_overrides.pop(get_document_processing_service, None)
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.pop(get_document_service, None)
+        app.dependency_overrides.pop(
+            get_document_processing_service,
+            None,
+        )
 
 
 @pytest.fixture

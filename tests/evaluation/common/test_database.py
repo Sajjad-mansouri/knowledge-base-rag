@@ -1,3 +1,4 @@
+import asyncio
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -133,5 +134,26 @@ async def test_evaluation_session_factory_disposes_engine_on_exception(
     with pytest.raises(RuntimeError, match="Evaluation failed"):
         async with database.evaluation_session_factory(settings):
             raise RuntimeError("Evaluation failed")
+
+    engine.dispose.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_evaluation_session_factory_disposes_engine_on_cancellation(
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    engine = Mock()
+    engine.dispose = AsyncMock()
+
+    monkeypatch.setattr(
+        database,
+        "create_evaluation_engine",
+        Mock(return_value=engine),
+    )
+
+    with pytest.raises(asyncio.CancelledError):
+        async with database.evaluation_session_factory(settings):
+            raise asyncio.CancelledError
 
     engine.dispose.assert_awaited_once()

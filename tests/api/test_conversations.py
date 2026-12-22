@@ -40,10 +40,11 @@ def client(conversation_service: AsyncMock):
 
     app.dependency_overrides[get_conversation_service] = override_conversation_service
 
-    with TestClient(app) as test_client:
-        yield test_client
-
-    app.dependency_overrides.pop(get_conversation_service, None)
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.pop(get_conversation_service, None)
 
 
 @pytest.fixture
@@ -58,10 +59,11 @@ def message_client(message_service: AsyncMock):
 
     app.dependency_overrides[get_message_service] = override_message_service
 
-    with TestClient(app) as test_client:
-        yield test_client
-
-    app.dependency_overrides.pop(get_message_service, None)
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.pop(get_message_service, None)
 
 
 @pytest.fixture
@@ -80,13 +82,14 @@ def chat_client(
         override_application_service
     )
 
-    with TestClient(app) as test_client:
-        yield test_client
-
-    app.dependency_overrides.pop(
-        get_conversation_application_service,
-        None,
-    )
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.pop(
+            get_conversation_application_service,
+            None,
+        )
 
 
 def test_create_conversation_returns_created(
