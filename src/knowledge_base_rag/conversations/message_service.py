@@ -1,3 +1,4 @@
+import asyncio
 from uuid import UUID
 
 from sqlalchemy import select
@@ -65,6 +66,14 @@ class MessageService:
             self.session.add(message)
             await self.session.commit()
             await self.session.refresh(message)
+        except asyncio.CancelledError:
+            try:
+                await self.session.rollback()
+            except asyncio.CancelledError:
+                pass
+            except Exception:
+                pass
+            raise
         except Exception:
             await self.session.rollback()
             raise
