@@ -2,6 +2,7 @@ import uuid
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from knowledge_base_rag.models.document import Document
@@ -37,3 +38,35 @@ async def test_document_persistence(
     assert persisted_document.error_message is None
     assert persisted_document.created_at is not None
     assert persisted_document.updated_at is not None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("file_size", "checksum", "status"),
+    [
+        pytest.param(0, "a" * 64, "uploaded", id="non-positive-file-size"),
+        pytest.param(1024, "a" * 63, "uploaded", id="invalid-checksum-length"),
+        pytest.param(1024, "a" * 64, "invalid", id="invalid-status"),
+    ],
+)
+async def test_invalid_document_constraints_are_rejected(
+    db_session: AsyncSession,
+    file_size: int,
+    checksum: str,
+    status: str,
+) -> None:
+    document = Document(
+        filename="architecture.pdf",
+        storage_path=f"documents/{uuid.uuid4()}.pdf",
+        file_type="pdf",
+        file_size=file_size,
+        checksum=checksum,
+        status=status,
+    )
+
+    db_session.add(document)
+
+    with pytest.raises(IntegrityError):
+        await db_session.flush()
+
+    await db_session.rollback()
