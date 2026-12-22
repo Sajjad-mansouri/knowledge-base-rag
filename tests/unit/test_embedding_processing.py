@@ -1,3 +1,4 @@
+import asyncio
 from unittest.mock import AsyncMock
 
 import pytest
@@ -167,6 +168,21 @@ async def test_embed_chunks_rejects_boolean_embedding_values(
         EmbeddingProcessingError,
         match="invalid embedding vector",
     ):
+        await embed_chunks(
+            chunks=chunks,
+            embedding_provider=embedding_provider,
+        )
+
+
+@pytest.mark.asyncio
+async def test_embed_chunks_propagates_cancellation(
+    chunks: tuple[DocumentChunk, ...],
+    embedding_provider: AsyncMock,
+) -> None:
+
+    embedding_provider.embed_documents.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
         await embed_chunks(
             chunks=chunks,
             embedding_provider=embedding_provider,
