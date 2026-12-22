@@ -209,3 +209,50 @@ async def test_upload_document_deletes_file_when_rollback_is_cancelled(
     session.refresh.assert_not_awaited()
 
     assert list(storage.root.iterdir()) == []
+
+
+@pytest.mark.asyncio
+async def test_upload_document_deletes_file_when_rollback_fails(
+    service: DocumentService,
+    session: AsyncMock,
+    storage: LocalStorage,
+) -> None:
+    content = create_pdf()
+
+    session.commit.side_effect = RuntimeError("Database error")
+    session.rollback.side_effect = RuntimeError("Rollback failed")
+
+    with pytest.raises(RuntimeError, match="Database error"):
+        await service.upload_document(
+            content=content,
+            filename="report.pdf",
+            content_type="application/pdf",
+        )
+
+    session.rollback.assert_awaited_once()
+    session.refresh.assert_not_awaited()
+    assert list(storage.root.iterdir()) == []
+
+
+@pytest.mark.asyncio
+async def test_upload_document_preserves_cancellation_when_file_cleanup_fails(
+    service: DocumentService,
+    session: AsyncMock,
+    storage: LocalStorage,
+) -> None:
+    content = create_pdf()
+
+    session.commit.side_effect = asyncio.CancelledError
+    storage.delete = AsyncMock(
+        side_effect=OSError("Storage cleanup failed"),
+    )
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.upload_document(
+            content=content,
+            filename="report.pdf",
+            content_type="application/pdf",
+        )
+
+    session.rollback.assert_awaited_once()
+    storage.delete.assert_awaited_once()

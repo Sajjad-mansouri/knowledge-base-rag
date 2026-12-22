@@ -61,7 +61,15 @@ class LocalStorage:
 
     def _save_file(self, destination: Path, content: bytes) -> None:
         self.root.mkdir(parents=True, exist_ok=True)
-        destination.write_bytes(content)
+
+        try:
+            destination.write_bytes(content)
+        except Exception:
+            try:
+                destination.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise
 
     @staticmethod
     def _delete_file(path: Path) -> None:

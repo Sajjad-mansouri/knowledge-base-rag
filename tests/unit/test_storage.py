@@ -207,3 +207,24 @@ async def test_save_preserves_cancellation_when_cleanup_fails(
 
     with pytest.raises(asyncio.CancelledError):
         await task
+
+
+@pytest.mark.asyncio
+async def test_save_removes_partial_file_when_write_fails(
+    storage: LocalStorage,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def failing_write(path: Path, content: bytes) -> int:
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+        with path.open("wb") as file:
+            file.write(content[:3])
+
+        raise OSError("Write failed.")
+
+    monkeypatch.setattr(Path, "write_bytes", failing_write)
+
+    with pytest.raises(OSError, match="Write failed"):
+        await storage.save(b"document content", "document.pdf")
+
+    assert list(storage.root.iterdir()) == []
