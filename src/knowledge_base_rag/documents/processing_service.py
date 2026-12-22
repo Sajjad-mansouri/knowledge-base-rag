@@ -222,5 +222,11 @@ class DocumentProcessingService:
                 )
             raise
         except Exception:
-            await self.session.rollback()
+            try:
+                await self.session.rollback()
+            except Exception:
+                logger.exception(
+                    "Failed to rollback after document failure state persistence."
+                )
+
             logger.exception("Failed to persist document processing failure state.")

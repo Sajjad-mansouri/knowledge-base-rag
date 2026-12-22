@@ -759,6 +759,28 @@ async def test_process_document_preserves_original_error_when_failure_rollback_f
 
 
 @pytest.mark.asyncio
+async def test_process_document_preserves_error_when_both_failure_rollbacks_fail(
+    service: DocumentProcessingService,
+    session: AsyncMock,
+    storage: AsyncMock,
+    document: Document,
+) -> None:
+    storage.read.side_effect = OSError("Original storage error")
+    session.rollback.side_effect = [
+        RuntimeError("First rollback failed"),
+        RuntimeError("Second rollback failed"),
+    ]
+
+    with pytest.raises(DocumentProcessingError) as exc_info:
+        await service.process_document(document.id)
+
+    assert isinstance(exc_info.value.__cause__, OSError)
+    assert str(exc_info.value.__cause__) == "Original storage error"
+    assert session.rollback.await_count == 2
+    assert session.commit.await_count == 1
+
+
+@pytest.mark.asyncio
 async def test_process_document_propagates_cancellation_when_failure_rollback_fails(
     service: DocumentProcessingService,
     session: AsyncMock,
