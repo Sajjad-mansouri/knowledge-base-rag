@@ -736,6 +736,26 @@ async def test_process_document_stops_when_initial_commit_fails(
 
 
 @pytest.mark.asyncio
+async def test_process_document_preserves_error_when_initial_rollback_fails(
+    service: DocumentProcessingService,
+    session: AsyncMock,
+    storage: AsyncMock,
+    embedding_provider: AsyncMock,
+    document: Document,
+) -> None:
+    session.commit.side_effect = RuntimeError("Initial commit failed")
+    session.rollback.side_effect = RuntimeError("Initial rollback failed")
+
+    with pytest.raises(RuntimeError, match="Initial commit failed"):
+        await service.process_document(document.id)
+
+    assert session.rollback.await_count == 1
+    storage.read.assert_not_awaited()
+    embedding_provider.embed_documents.assert_not_awaited()
+    session.add_all.assert_not_called()
+
+
+@pytest.mark.asyncio
 async def test_process_document_preserves_original_error_when_failure_rollback_fails(
     service: DocumentProcessingService,
     session: AsyncMock,

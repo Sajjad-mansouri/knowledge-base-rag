@@ -80,7 +80,12 @@ class DocumentProcessingService:
             )
             raise
         except Exception:
-            await self.session.rollback()
+            try:
+                await self.session.rollback()
+            except Exception:
+                logger.exception(
+                    "Failed to rollback after initial document processing commit."
+                )
             raise
 
         try:
@@ -194,6 +199,7 @@ class DocumentProcessingService:
 
             await self._fail_document(document_id, PROCESSING_FAILED_MESSAGE)
             raise DocumentProcessingError("Document processing failed.") from exc
+
         return document
 
     async def _fail_document(
