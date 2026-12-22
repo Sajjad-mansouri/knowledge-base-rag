@@ -359,3 +359,35 @@ def test_count_tokens_rejects_invalid_token_count(
                 prompt="Question",
             )
         )
+
+
+@pytest.mark.parametrize(
+    "operation",
+    ["generate", "count_tokens"],
+)
+def test_provider_propagates_cancellation(monkeypatch, operation) -> None:
+    client = FakeGeminiClient(
+        error=asyncio.CancelledError() if operation == "generate" else None,
+        count_tokens_error=(
+            asyncio.CancelledError() if operation == "count_tokens" else None
+        ),
+    )
+    monkeypatch.setattr(gemini.genai, "Client", lambda **kwargs: client)
+
+    provider = gemini.GeminiGenerationProvider(api_key=SecretStr("test-api-key"))
+
+    with pytest.raises(asyncio.CancelledError):
+        if operation == "generate":
+            asyncio.run(
+                provider.generate(
+                    system_instruction="Follow the context.",
+                    prompt="Question",
+                )
+            )
+        else:
+            asyncio.run(
+                provider.count_tokens(
+                    system_instruction="Follow the context.",
+                    prompt="Question",
+                )
+            )
