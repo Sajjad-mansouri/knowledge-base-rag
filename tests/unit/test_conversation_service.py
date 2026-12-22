@@ -236,6 +236,51 @@ async def test_update_conversation_rolls_back_on_commit_failure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("stage", ["commit", "refresh"])
+async def test_update_conversation_propagates_cancellation(
+    service: ConversationService,
+    session: AsyncMock,
+    conversation: Conversation,
+    stage: str,
+) -> None:
+    if stage == "commit":
+        session.commit.side_effect = asyncio.CancelledError
+    else:
+        session.refresh.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.update_conversation(
+            conversation_id=conversation.id,
+            title="Updated research",
+        )
+
+    if stage == "commit":
+        session.refresh.assert_not_awaited()
+    else:
+        session.refresh.assert_awaited_once_with(conversation)
+
+    session.rollback.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_update_conversation_preserves_cancellation_when_rollback_is_cancelled(
+    service: ConversationService,
+    session: AsyncMock,
+    conversation: Conversation,
+) -> None:
+    session.commit.side_effect = asyncio.CancelledError
+    session.rollback.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.update_conversation(
+            conversation_id=conversation.id,
+            title="Updated research",
+        )
+
+    session.rollback.assert_awaited_once()
+
+
+@pytest.mark.asyncio
 async def test_attach_document_successfully(
     service: ConversationService,
     session: AsyncMock,

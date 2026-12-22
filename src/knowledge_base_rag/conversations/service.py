@@ -199,8 +199,15 @@ class ConversationService:
         try:
             await self.session.commit()
             await self.session.refresh(conversation)
+        except asyncio.CancelledError:
+            try:
+                await self.session.rollback()
+            except asyncio.CancelledError:
+                pass
+            except Exception:
+                pass
+            raise
         except Exception:
             await self.session.rollback()
             raise
-
         return conversation
