@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from knowledge_base_rag.documents.processing_service import (
+    DocumentProcessingError,
     DocumentProcessingService,
 )
 from knowledge_base_rag.models.chunk import Chunk
@@ -23,6 +24,11 @@ class FakeStorage:
     async def read(self, path: Path) -> bytes:
         self.read_paths.append(path)
         return self.content
+
+
+class FailingStorage:
+    async def read(self, path: Path) -> bytes:
+        raise OSError("Storage read failed.")
 
 
 class FakeEmbeddingProvider:
@@ -105,3 +111,40 @@ async def test_document_processing_persists_embeddings(
 
     assert len(persisted_chunk.embedding) == 1536
     assert persisted_chunk.embedding == pytest.approx([0.1] * 1536)
+
+
+@pytest.mark.asyncio
+async def test_document_processing_persists_failure_state(
+    db_session: AsyncSession,
+) -> None:
+    file_content = create_docx("Document content for failure testing.")
+    storage_path = Path(f"documents/{uuid4()}.docx")
+
+    document = Document(
+        filename="failure-test.docx",
+        storage_path=str(storage_path),
+        file_type="docx",
+        file_size=len(file_content),
+        checksum=hashlib.sha256(file_content).hexdigest(),
+    )
+    db_session.add(document)
+    await db_session.flush()
+
+    service = DocumentProcessingService(
+        session=db_session,
+        storage=FailingStorage(),
+        embedding_provider=FakeEmbeddingProvider(),
+    )
+
+    with pytest.raises(DocumentProcessingError):
+        await service.process_document(document.id)
+
+    await db_session.refresh(document)
+
+    assert document.status == "failed"
+    assert document.error_message == "Stored document could not be read."
+
+    result = await db_session.execute(
+        select(Chunk).where(Chunk.document_id == document.id)
+    )
+    assert result.scalars().all() == []
