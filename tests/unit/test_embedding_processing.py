@@ -146,3 +146,28 @@ async def test_embed_chunks_rejects_invalid_embedding_values(
             chunks=chunks,
             embedding_provider=embedding_provider,
         )
+
+
+@pytest.mark.parametrize("invalid_value", [True, False])
+@pytest.mark.asyncio
+async def test_embed_chunks_rejects_boolean_embedding_values(
+    chunks: tuple[DocumentChunk, ...],
+    embedding_provider: AsyncMock,
+    invalid_value: bool,
+) -> None:
+    invalid_embedding = [0.1] * 1536
+    invalid_embedding[0] = invalid_value
+
+    embedding_provider.embed_documents.return_value = [
+        invalid_embedding,
+        [0.2] * 1536,
+    ]
+
+    with pytest.raises(
+        EmbeddingProcessingError,
+        match="invalid embedding vector",
+    ):
+        await embed_chunks(
+            chunks=chunks,
+            embedding_provider=embedding_provider,
+        )

@@ -34,7 +34,10 @@ async def embed_chunks(
             raise EmbeddingProcessingError(
                 "The embedding provider returned an embedding with invalid dimensions."
             )
-
+        if any(isinstance(value, bool) for value in embedding):
+            raise EmbeddingProcessingError(
+                "The embedding provider returned an invalid embedding vector."
+            )
         try:
             if not all(math.isfinite(value) for value in embedding):
                 raise EmbeddingProcessingError(
