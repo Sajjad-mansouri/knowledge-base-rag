@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from pathlib import Path
 from typing import Protocol
@@ -72,12 +73,24 @@ class DocumentProcessingService:
 
         try:
             await self.session.commit()
+        except asyncio.CancelledError:
+            await self._fail_document(
+                document_id,
+                PROCESSING_FAILED_MESSAGE,
+            )
+            raise
         except Exception:
             await self.session.rollback()
             raise
 
         try:
             content = await self.storage.read(Path(document.storage_path))
+        except asyncio.CancelledError:
+            await self._fail_document(
+                document_id,
+                STORAGE_READ_FAILED_MESSAGE,
+            )
+            raise
         except Exception as exc:
             await self._fail_document(
                 document_id,
@@ -91,6 +104,12 @@ class DocumentProcessingService:
                 filename=document.filename,
                 token_counter=self.embedding_provider,
             )
+        except asyncio.CancelledError:
+            await self._fail_document(
+                document_id,
+                EXTRACTION_FAILED_MESSAGE,
+            )
+            raise
         except DocumentExtractionError as exc:
             await self._fail_document(
                 document_id,
@@ -116,6 +135,12 @@ class DocumentProcessingService:
                 chunks=chunks,
                 embedding_provider=self.embedding_provider,
             )
+        except asyncio.CancelledError:
+            await self._fail_document(
+                document_id,
+                EMBEDDING_FAILED_MESSAGE,
+            )
+            raise
         except EmbeddingProcessingError as exc:
             await self._fail_document(
                 document_id,
@@ -153,6 +178,12 @@ class DocumentProcessingService:
 
             await self.session.commit()
 
+        except asyncio.CancelledError:
+            await self._fail_document(
+                document_id,
+                PROCESSING_FAILED_MESSAGE,
+            )
+            raise
         except Exception as exc:
             await self.session.rollback()
             await self._fail_document(
@@ -160,7 +191,6 @@ class DocumentProcessingService:
                 PROCESSING_FAILED_MESSAGE,
             )
             raise DocumentProcessingError("Document processing failed.") from exc
-
         return document
 
     async def _fail_document(

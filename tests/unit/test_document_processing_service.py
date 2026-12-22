@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
@@ -185,6 +186,30 @@ async def test_process_document_persists_chunks_and_marks_document_ready(
 
 
 @pytest.mark.asyncio
+async def test_process_document_marks_document_failed_when_initial_commit_is_cancelled(
+    service: DocumentProcessingService,
+    session: AsyncMock,
+    storage: AsyncMock,
+    document: Document,
+) -> None:
+    session.commit.side_effect = [
+        asyncio.CancelledError,
+        None,
+    ]
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.process_document(document.id)
+
+    assert document.status == "failed"
+    assert document.error_message == PROCESSING_FAILED_MESSAGE
+
+    assert session.commit.await_count == 2
+    session.rollback.assert_awaited_once()
+    storage.read.assert_not_awaited()
+    session.add_all.assert_not_called()
+
+
+@pytest.mark.asyncio
 async def test_process_document_rejects_document_already_processing(
     service: DocumentProcessingService,
     session: AsyncMock,
@@ -258,6 +283,26 @@ async def test_process_document_marks_document_failed_when_storage_read_fails(
 
 
 @pytest.mark.asyncio
+async def test_process_document_marks_document_failed_when_storage_read_is_cancelled(
+    service: DocumentProcessingService,
+    session: AsyncMock,
+    storage: AsyncMock,
+    document: Document,
+) -> None:
+    storage.read.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.process_document(document.id)
+
+    assert document.status == "failed"
+    assert document.error_message == STORAGE_READ_FAILED_MESSAGE
+
+    assert session.commit.await_count == 2
+    session.rollback.assert_awaited()
+    session.add_all.assert_not_called()
+
+
+@pytest.mark.asyncio
 async def test_process_document_marks_document_failed_when_extraction_fails(
     service: DocumentProcessingService,
     session: AsyncMock,
@@ -285,6 +330,36 @@ async def test_process_document_marks_document_failed_when_extraction_fails(
     assert document.error_message == EXTRACTION_FAILED_MESSAGE
 
     session.commit.assert_awaited()
+    session.add_all.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_process_document_marks_document_failed_when_extraction_is_cancelled(
+    service: DocumentProcessingService,
+    session: AsyncMock,
+    document: Document,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def cancel_extraction(
+        content: bytes,
+        filename: str,
+        token_counter: object,
+    ) -> tuple[DocumentChunk, ...]:
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(
+        "knowledge_base_rag.documents.processing_service.process_document_content",
+        cancel_extraction,
+    )
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.process_document(document.id)
+
+    assert document.status == "failed"
+    assert document.error_message == EXTRACTION_FAILED_MESSAGE
+
+    assert session.commit.await_count == 2
+    session.rollback.assert_awaited_once()
     session.add_all.assert_not_called()
 
 
@@ -361,6 +436,47 @@ async def test_process_document_marks_document_failed_when_embedding_fails(
 
 
 @pytest.mark.asyncio
+async def test_process_document_marks_document_failed_when_embedding_is_cancelled(
+    service: DocumentProcessingService,
+    session: AsyncMock,
+    document: Document,
+    chunks: tuple[DocumentChunk, ...],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def return_chunks(
+        content: bytes,
+        filename: str,
+        token_counter: TokenCounter,
+    ) -> tuple[DocumentChunk, ...]:
+        return chunks
+
+    async def cancel_embedding(
+        chunks: tuple[DocumentChunk, ...],
+        embedding_provider: EmbeddingProvider,
+    ) -> tuple[tuple[DocumentChunk, list[float]], ...]:
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(
+        "knowledge_base_rag.documents.processing_service.process_document_content",
+        return_chunks,
+    )
+    monkeypatch.setattr(
+        "knowledge_base_rag.documents.processing_service.embed_chunks",
+        cancel_embedding,
+    )
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.process_document(document.id)
+
+    assert document.status == "failed"
+    assert document.error_message == EMBEDDING_FAILED_MESSAGE
+
+    assert session.commit.await_count == 2
+    session.rollback.assert_awaited_once()
+    session.add_all.assert_not_called()
+
+
+@pytest.mark.asyncio
 async def test_process_document_marks_document_failed_when_persistence_fails(
     service: DocumentProcessingService,
     session: AsyncMock,
@@ -404,6 +520,53 @@ async def test_process_document_marks_document_failed_when_persistence_fails(
     assert document.error_message == PROCESSING_FAILED_MESSAGE
 
     session.rollback.assert_awaited()
+    session.add_all.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_process_document_marks_document_failed_when_persistence_is_cancelled(
+    service: DocumentProcessingService,
+    session: AsyncMock,
+    document: Document,
+    chunks: tuple[DocumentChunk, ...],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def return_chunks(
+        content: bytes,
+        filename: str,
+        token_counter: TokenCounter,
+    ) -> tuple[DocumentChunk, ...]:
+        return chunks
+
+    async def return_embedded_chunks(
+        chunks: tuple[DocumentChunk, ...],
+        embedding_provider: EmbeddingProvider,
+    ) -> tuple[tuple[DocumentChunk, list[float]], ...]:
+        return tuple((chunk, [0.1] * 1536) for chunk in chunks)
+
+    monkeypatch.setattr(
+        "knowledge_base_rag.documents.processing_service.process_document_content",
+        return_chunks,
+    )
+    monkeypatch.setattr(
+        "knowledge_base_rag.documents.processing_service.embed_chunks",
+        return_embedded_chunks,
+    )
+
+    session.commit.side_effect = [
+        None,
+        asyncio.CancelledError,
+        None,
+    ]
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.process_document(document.id)
+
+    assert document.status == "failed"
+    assert document.error_message == PROCESSING_FAILED_MESSAGE
+
+    assert session.commit.await_count == 3
+    session.rollback.assert_awaited_once()
     session.add_all.assert_called_once()
 
 
