@@ -221,3 +221,23 @@ async def test_duplicate_chunk_index_for_document_is_rejected(
         await db_session.flush()
 
     await db_session.rollback()
+
+
+@pytest.mark.asyncio
+async def test_chunk_with_nonexistent_document_is_rejected(
+    db_session: AsyncSession,
+) -> None:
+    chunk = Chunk(
+        document_id=uuid.uuid4(),
+        content="Chunk referencing a nonexistent document.",
+        chunk_index=0,
+        page_number=1,
+        token_count=7,
+        embedding=[0.1] * 1536,
+    )
+    db_session.add(chunk)
+
+    with pytest.raises(IntegrityError):
+        await db_session.flush()
+
+    await db_session.rollback()
