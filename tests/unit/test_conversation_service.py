@@ -110,6 +110,48 @@ async def test_create_conversation_rolls_back_on_commit_failure(
 
 
 @pytest.mark.asyncio
+async def test_create_conversation_propagates_cancellation_on_commit(
+    service: ConversationService,
+    session: AsyncMock,
+) -> None:
+    session.commit.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.create_conversation(title="Research")
+
+    session.rollback.assert_awaited_once()
+    session.refresh.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_create_conversation_preserves_cancellation_when_rollback_is_cancelled(
+    service: ConversationService,
+    session: AsyncMock,
+) -> None:
+    session.commit.side_effect = asyncio.CancelledError
+    session.rollback.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.create_conversation(title="Research")
+
+    session.rollback.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_create_conversation_propagates_cancellation_on_refresh(
+    service: ConversationService,
+    session: AsyncMock,
+) -> None:
+    session.refresh.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.create_conversation(title="Research")
+
+    session.commit.assert_awaited_once()
+    session.rollback.assert_awaited_once()
+
+
+@pytest.mark.asyncio
 async def test_list_conversations_returns_results(
     service: ConversationService,
     session: AsyncMock,
@@ -127,6 +169,19 @@ async def test_list_conversations_returns_results(
     assert "conversations.id DESC" in compiled
     assert statement._limit_clause.value == 20
     assert statement._offset_clause.value == 0
+
+
+@pytest.mark.asyncio
+async def test_list_conversations_propagates_cancellation(
+    service: ConversationService,
+    session: AsyncMock,
+) -> None:
+    session.scalars.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.list_conversations()
+
+    session.scalars.assert_awaited_once()
 
 
 @pytest.mark.asyncio
@@ -278,6 +333,41 @@ async def test_update_conversation_preserves_cancellation_when_rollback_is_cance
         )
 
     session.rollback.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stage", ["get", "scalars"])
+async def test_list_documents_propagates_cancellation(
+    service: ConversationService,
+    session: AsyncMock,
+    conversation: Conversation,
+    stage: str,
+) -> None:
+    if stage == "get":
+        session.get.side_effect = asyncio.CancelledError
+    else:
+        session.scalars.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.list_documents(conversation.id)
+
+    if stage == "get":
+        session.scalars.assert_not_awaited()
+    else:
+        session.scalars.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_get_conversation_propagates_cancellation(
+    service: ConversationService,
+    session: AsyncMock,
+) -> None:
+    session.get.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.get_conversation(uuid4())
+
+    session.get.assert_awaited_once()
 
 
 @pytest.mark.asyncio
