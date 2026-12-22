@@ -524,6 +524,56 @@ async def test_process_document_marks_document_failed_when_persistence_fails(
 
 
 @pytest.mark.asyncio
+async def test_process_document_preserves_error_when_persistence_rollback_fails(
+    service: DocumentProcessingService,
+    session: AsyncMock,
+    document: Document,
+    chunks: tuple[DocumentChunk, ...],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def return_chunks(
+        content: bytes,
+        filename: str,
+        token_counter: TokenCounter,
+    ) -> tuple[DocumentChunk, ...]:
+        return chunks
+
+    async def return_embedded_chunks(
+        chunks: tuple[DocumentChunk, ...],
+        embedding_provider: EmbeddingProvider,
+    ) -> list:
+        return [(chunk, [0.1] * 1536) for chunk in chunks]
+
+    monkeypatch.setattr(
+        "knowledge_base_rag.documents.processing_service.process_document_content",
+        return_chunks,
+    )
+    monkeypatch.setattr(
+        "knowledge_base_rag.documents.processing_service.embed_chunks",
+        return_embedded_chunks,
+    )
+
+    session.commit.side_effect = [
+        None,
+        RuntimeError("Original persistence error"),
+        None,
+    ]
+    session.rollback.side_effect = [
+        RuntimeError("Rollback failed"),
+        None,
+    ]
+
+    with pytest.raises(DocumentProcessingError) as exc_info:
+        await service.process_document(document.id)
+
+    assert isinstance(exc_info.value.__cause__, RuntimeError)
+    assert str(exc_info.value.__cause__) == "Original persistence error"
+    assert document.status == "failed"
+    assert document.error_message == PROCESSING_FAILED_MESSAGE
+    assert session.rollback.await_count == 2
+
+
+@pytest.mark.asyncio
 async def test_process_document_marks_document_failed_when_persistence_is_cancelled(
     service: DocumentProcessingService,
     session: AsyncMock,

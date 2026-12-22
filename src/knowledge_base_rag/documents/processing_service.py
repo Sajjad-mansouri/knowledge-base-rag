@@ -185,11 +185,14 @@ class DocumentProcessingService:
             )
             raise
         except Exception as exc:
-            await self.session.rollback()
-            await self._fail_document(
-                document_id,
-                PROCESSING_FAILED_MESSAGE,
-            )
+            try:
+                await self.session.rollback()
+            except Exception:
+                logger.exception(
+                    "Failed to rollback after document persistence failure."
+                )
+
+            await self._fail_document(document_id, PROCESSING_FAILED_MESSAGE)
             raise DocumentProcessingError("Document processing failed.") from exc
         return document
 
