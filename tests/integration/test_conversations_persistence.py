@@ -5,10 +5,23 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from knowledge_base_rag.conversations.application_service import (
+    ConversationApplicationService,
+)
+from knowledge_base_rag.conversations.message_service import MessageService
+from knowledge_base_rag.conversations.service import ConversationService
+from knowledge_base_rag.generation.context import ContextBuilder
+from knowledge_base_rag.generation.schemas import GenerationResult
+from knowledge_base_rag.generation.service import RAGService
+from knowledge_base_rag.models.chunk import Chunk
 from knowledge_base_rag.models.conversation import Conversation
 from knowledge_base_rag.models.conversation_document import ConversationDocument
 from knowledge_base_rag.models.document import Document
 from knowledge_base_rag.models.message import Message
+from knowledge_base_rag.retrieval.repository import (
+    SQLAlchemyRetrievalRepository,
+)
+from knowledge_base_rag.retrieval.service import RetrievalService
 
 
 @pytest.mark.asyncio
@@ -108,7 +121,7 @@ async def test_duplicate_conversation_document_is_rejected(
     )
     db_session.add(association)
     await db_session.flush()
-
+    db_session.expunge(association)
     duplicate = ConversationDocument(
         conversation_id=conversation.id,
         document_id=document.id,
@@ -421,3 +434,188 @@ async def test_detach_document_removes_only_conversation_association(
     assert [
         association.conversation_id for association in remaining_associations.all()
     ] == [another_conversation.id]
+
+
+class FakeEmbeddingProvider:
+    async def embed_documents(
+        self,
+        texts: list[str],
+    ) -> list[list[float]]:
+        raise NotImplementedError
+
+    async def embed_query(self, text: str) -> list[float]:
+        return [1.0] + [0.0] * 1535
+
+
+class FakeGenerationProvider:
+    def __init__(self) -> None:
+        self.prompt = ""
+
+    async def generate(
+        self,
+        *,
+        system_instruction: str,
+        prompt: str,
+    ) -> GenerationResult:
+        self.prompt = prompt
+        return GenerationResult(
+            answer="Answer based on the conversation documents.",
+            behavior="answer",
+        )
+
+
+class FakeGenerationTokenCounter:
+    async def count_tokens(
+        self,
+        *,
+        system_instruction: str,
+        prompt: str,
+    ) -> int:
+        return len(prompt.split())
+
+
+@pytest.mark.asyncio
+async def test_conversation_answer_retrieves_only_attached_ready_documents(
+    db_session: AsyncSession,
+) -> None:
+    conversation = Conversation(title="First conversation")
+    another_conversation = Conversation(title="Second conversation")
+
+    allowed_document = Document(
+        filename="allowed.pdf",
+        storage_path=f"documents/{uuid.uuid4()}.pdf",
+        file_type="pdf",
+        file_size=1024,
+        checksum=uuid.uuid4().hex + uuid.uuid4().hex,
+        status="ready",
+    )
+    other_document = Document(
+        filename="other.pdf",
+        storage_path=f"documents/{uuid.uuid4()}.pdf",
+        file_type="pdf",
+        file_size=1024,
+        checksum=uuid.uuid4().hex + uuid.uuid4().hex,
+        status="ready",
+    )
+    unattached_document = Document(
+        filename="unattached.pdf",
+        storage_path=f"documents/{uuid.uuid4()}.pdf",
+        file_type="pdf",
+        file_size=1024,
+        checksum=uuid.uuid4().hex + uuid.uuid4().hex,
+        status="ready",
+    )
+    processing_document = Document(
+        filename="processing.pdf",
+        storage_path=f"documents/{uuid.uuid4()}.pdf",
+        file_type="pdf",
+        file_size=1024,
+        checksum=uuid.uuid4().hex + uuid.uuid4().hex,
+        status="processing",
+    )
+
+    db_session.add_all(
+        [
+            conversation,
+            another_conversation,
+            allowed_document,
+            other_document,
+            unattached_document,
+            processing_document,
+        ]
+    )
+    await db_session.flush()
+
+    db_session.add_all(
+        [
+            ConversationDocument(
+                conversation_id=conversation.id,
+                document_id=allowed_document.id,
+            ),
+            ConversationDocument(
+                conversation_id=conversation.id,
+                document_id=processing_document.id,
+            ),
+            ConversationDocument(
+                conversation_id=another_conversation.id,
+                document_id=other_document.id,
+            ),
+        ]
+    )
+
+    def embedding(first: float) -> list[float]:
+        return [first] + [0.0] * 1535
+
+    db_session.add_all(
+        [
+            Chunk(
+                document_id=allowed_document.id,
+                content="Allowed source content.",
+                chunk_index=0,
+                page_number=1,
+                token_count=3,
+                embedding=embedding(1.0),
+            ),
+            Chunk(
+                document_id=other_document.id,
+                content="Other conversation content.",
+                chunk_index=0,
+                page_number=1,
+                token_count=3,
+                embedding=embedding(1.0),
+            ),
+            Chunk(
+                document_id=unattached_document.id,
+                content="Unattached document content.",
+                chunk_index=0,
+                page_number=1,
+                token_count=3,
+                embedding=embedding(1.0),
+            ),
+            Chunk(
+                document_id=processing_document.id,
+                content="Processing document content.",
+                chunk_index=0,
+                page_number=1,
+                token_count=3,
+                embedding=embedding(1.0),
+            ),
+        ]
+    )
+    await db_session.flush()
+
+    embedding_provider = FakeEmbeddingProvider()
+    generation_provider = FakeGenerationProvider()
+
+    retrieval_service = RetrievalService(
+        embedding_provider=embedding_provider,
+        repository=SQLAlchemyRetrievalRepository(db_session),
+    )
+    rag_service = RAGService(
+        retrieval_service=retrieval_service,
+        context_builder=ContextBuilder(
+            token_counter=FakeGenerationTokenCounter(),
+            max_context_tokens=8000,
+        ),
+        generation_provider=generation_provider,
+    )
+    application_service = ConversationApplicationService(
+        conversation_service=ConversationService(db_session),
+        message_service=MessageService(db_session),
+        rag_service=rag_service,
+    )
+
+    result = await application_service.answer(
+        conversation_id=conversation.id,
+        question="What does the allowed document explain?",
+    )
+
+    assert result.message.content == ("Answer based on the conversation documents.")
+    assert len(result.sources) == 1
+    assert result.sources[0].document_id == allowed_document.id
+    assert result.sources[0].filename == "allowed.pdf"
+
+    assert "Allowed source content." in generation_provider.prompt
+    assert "Other conversation content." not in generation_provider.prompt
+    assert "Unattached document content." not in generation_provider.prompt
+    assert "Processing document content." not in generation_provider.prompt
