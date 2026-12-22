@@ -2,6 +2,7 @@ import pytest
 
 from knowledge_base_rag.documents.chunking import (
     MAX_CHARACTER_CANDIDATES,
+    _count_tokens,
     _find_chunk_end,
     _find_overlap_start,
     chunk_document,
@@ -228,6 +229,16 @@ class CountingTokenCounter:
         return self.token_count
 
 
+class InvalidTokenCounter:
+    """Return an invalid token count."""
+
+    async def count_tokens(self, text: str) -> int:
+        return self.token_count
+
+    def __init__(self, token_count: object) -> None:
+        self.token_count = token_count
+
+
 @pytest.mark.asyncio
 async def test_find_chunk_end_limits_natural_candidate_requests() -> None:
     counter = CountingTokenCounter(token_count=1)
@@ -314,3 +325,30 @@ async def test_find_overlap_start_searches_from_chunk_tail() -> None:
     assert len(overlap_words) <= 120
     assert len(overlap_words) > 100
     assert overlap_words[0] == "word483"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "invalid_count",
+    [-1, True, False, 1.5, "10", None],
+)
+async def test_count_tokens_rejects_invalid_token_counts(
+    invalid_count: object,
+) -> None:
+    with pytest.raises(ValueError, match="invalid token count"):
+        await _count_tokens(
+            "sample text",
+            InvalidTokenCounter(invalid_count),
+        )
+
+
+@pytest.mark.asyncio
+async def test_count_tokens_propagates_cancellation() -> None:
+    import asyncio
+
+    class CancelledTokenCounter:
+        async def count_tokens(self, text: str) -> int:
+            raise asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await _count_tokens("sample text", CancelledTokenCounter())

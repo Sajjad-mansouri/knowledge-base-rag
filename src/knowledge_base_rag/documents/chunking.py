@@ -19,6 +19,21 @@ class DocumentChunk:
     token_count: int
 
 
+async def _count_tokens(text: str, token_counter: TokenCounter) -> int:
+    """Count tokens and validate the provider response."""
+
+    token_count = await token_counter.count_tokens(text)
+
+    if (
+        not isinstance(token_count, int)
+        or isinstance(token_count, bool)
+        or token_count < 0
+    ):
+        raise ValueError("Token counter returned an invalid token count.")
+
+    return token_count
+
+
 async def _find_chunk_end(
     text: str,
     start: int,
@@ -49,7 +64,7 @@ async def _find_chunk_end(
 
     for index in candidate_indices:
         end = start + words[index].end()
-        candidate_count = await token_counter.count_tokens(text[start:end])
+        candidate_count = await _count_tokens(text[start:end], token_counter)
         checked_ends.add(end)
 
         if candidate_count <= chunk_size:
@@ -67,7 +82,7 @@ async def _find_chunk_end(
         if end in checked_ends:
             continue
 
-        candidate_count = await token_counter.count_tokens(text[start:end])
+        candidate_count = await _count_tokens(text[start:end], token_counter)
 
         if candidate_count <= chunk_size:
             best_end = end
@@ -83,7 +98,7 @@ async def _find_chunk_end(
     )
 
     for end in range(start + 1, character_end + 1):
-        candidate_count = await token_counter.count_tokens(text[start:end])
+        candidate_count = await _count_tokens(text[start:end], token_counter)
 
         if candidate_count <= chunk_size:
             best_end = end
@@ -127,8 +142,9 @@ async def _find_overlap_start(
         if candidate_start <= chunk_start:
             continue
 
-        candidate_count = await token_counter.count_tokens(
-            text[candidate_start:chunk_end]
+        candidate_count = await _count_tokens(
+            text[candidate_start:chunk_end],
+            token_counter,
         )
 
         if candidate_count <= chunk_overlap:
