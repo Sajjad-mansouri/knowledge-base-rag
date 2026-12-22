@@ -1,4 +1,5 @@
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import select
@@ -636,3 +637,26 @@ async def test_message_with_nonexistent_conversation_is_rejected(
         await db_session.flush()
 
     await db_session.rollback()
+
+
+@pytest.mark.asyncio
+async def test_updating_conversation_title_updates_timestamp(
+    db_session: AsyncSession,
+) -> None:
+
+    conversation = Conversation(
+        title="Original title",
+        updated_at=datetime(2000, 1, 1, tzinfo=UTC),
+    )
+    db_session.add(conversation)
+    await db_session.flush()
+
+    service = ConversationService(session=db_session)
+
+    result = await service.update_conversation(
+        conversation_id=conversation.id,
+        title="Updated title",
+    )
+
+    assert result.title == "Updated title"
+    assert result.updated_at > datetime(2000, 1, 1, tzinfo=UTC)
