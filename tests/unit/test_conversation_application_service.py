@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 from uuid import uuid4
@@ -228,3 +229,55 @@ async def test_answer_does_not_save_assistant_message_when_rag_fails(
 
     message_service.create_user_message.assert_awaited_once()
     message_service.create_assistant_message.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "stage",
+    [
+        "list_documents",
+        "create_user_message",
+        "rag_answer",
+        "create_assistant_message",
+    ],
+)
+async def test_answer_propagates_cancellation(
+    service: ConversationApplicationService,
+    conversation_service: AsyncMock,
+    message_service: AsyncMock,
+    rag_service: AsyncMock,
+    conversation_id,
+    user_message: Message,
+    stage: str,
+) -> None:
+    conversation_service.list_documents.return_value = []
+    message_service.create_user_message.return_value = user_message
+    rag_service.answer.return_value = RAGResponse(
+        answer="Answer",
+        behavior="answer",
+        sources=(),
+    )
+
+    if stage == "list_documents":
+        conversation_service.list_documents.side_effect = asyncio.CancelledError
+    elif stage == "create_user_message":
+        message_service.create_user_message.side_effect = asyncio.CancelledError
+    elif stage == "rag_answer":
+        rag_service.answer.side_effect = asyncio.CancelledError
+    else:
+        message_service.create_assistant_message.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.answer(
+            conversation_id=conversation_id,
+            question="Question",
+        )
+
+    if stage == "list_documents":
+        message_service.create_user_message.assert_not_awaited()
+    elif stage == "create_user_message":
+        rag_service.answer.assert_not_awaited()
+    elif stage == "rag_answer":
+        message_service.create_assistant_message.assert_not_awaited()
+    else:
+        message_service.create_assistant_message.assert_awaited_once()
