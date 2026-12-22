@@ -706,3 +706,25 @@ async def test_process_document_preserves_original_error_when_failure_rollback_f
 
     assert session.rollback.await_count == 2
     assert session.commit.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_process_document_propagates_cancellation_when_failure_rollback_fails(
+    service: DocumentProcessingService,
+    session: AsyncMock,
+    storage: AsyncMock,
+    document: Document,
+) -> None:
+    storage.read.side_effect = OSError("Original storage error")
+
+    session.commit.side_effect = [
+        None,
+        asyncio.CancelledError,
+    ]
+    session.rollback.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.process_document(document.id)
+
+    assert session.commit.await_count == 1
+    assert session.rollback.await_count == 2
