@@ -21,3 +21,19 @@ async def test_database_connection_and_transaction_rollback(
         text("INSERT INTO integration_test_rollback (id) VALUES (1)")
     )
     await db_session.flush()
+
+    await db_session.rollback()
+
+    result = await db_session.execute(
+        text(
+            """
+            SELECT EXISTS (
+                SELECT 1
+                FROM information_schema.tables
+                WHERE table_name = 'integration_test_rollback'
+            )
+            """
+        )
+    )
+
+    assert result.scalar_one() is False

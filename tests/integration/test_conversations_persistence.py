@@ -266,8 +266,6 @@ async def test_invalid_message_role_is_rejected(
 async def test_attach_document_is_idempotent(
     db_session: AsyncSession,
 ) -> None:
-    from knowledge_base_rag.conversations.service import ConversationService
-
     document = Document(
         filename="architecture.pdf",
         storage_path=f"documents/{uuid.uuid4()}.pdf",
@@ -312,8 +310,6 @@ async def test_attach_document_is_idempotent(
 async def test_list_conversation_documents_returns_only_attached_documents(
     db_session: AsyncSession,
 ) -> None:
-    from knowledge_base_rag.conversations.service import ConversationService
-
     first_document = Document(
         filename="first.pdf",
         storage_path=f"documents/{uuid.uuid4()}.pdf",
@@ -387,8 +383,6 @@ async def test_list_conversation_documents_returns_only_attached_documents(
 async def test_detach_document_removes_only_conversation_association(
     db_session: AsyncSession,
 ) -> None:
-    from knowledge_base_rag.conversations.service import ConversationService
-
     document = Document(
         filename="architecture.pdf",
         storage_path=f"documents/{uuid.uuid4()}.pdf",
