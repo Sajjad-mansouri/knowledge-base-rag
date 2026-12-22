@@ -193,3 +193,53 @@ async def test_retrieval_returns_empty_list_for_empty_document_scope(
     )
 
     assert results == []
+
+
+@pytest.mark.asyncio
+async def test_retrieval_uses_chunk_id_as_tie_breaker(
+    db_session: AsyncSession,
+) -> None:
+    document = create_document("tied-chunks.pdf")
+    db_session.add(document)
+    await db_session.flush()
+
+    larger_id = uuid.UUID("00000000-0000-0000-0000-000000000002")
+    smaller_id = uuid.UUID("00000000-0000-0000-0000-000000000001")
+
+    db_session.add_all(
+        [
+            Chunk(
+                id=larger_id,
+                document_id=document.id,
+                content="Larger ID chunk.",
+                chunk_index=0,
+                page_number=1,
+                token_count=3,
+                embedding=create_embedding(1.0),
+            ),
+            Chunk(
+                id=smaller_id,
+                document_id=document.id,
+                content="Smaller ID chunk.",
+                chunk_index=1,
+                page_number=1,
+                token_count=3,
+                embedding=create_embedding(1.0),
+            ),
+        ]
+    )
+    await db_session.flush()
+
+    repository = SQLAlchemyRetrievalRepository(db_session)
+
+    results = await repository.search(
+        query_embedding=create_embedding(1.0),
+        document_ids=[document.id],
+        limit=2,
+    )
+
+    assert [item.chunk_id for item in results] == [smaller_id, larger_id]
+    assert [item.content for item in results] == [
+        "Smaller ID chunk.",
+        "Larger ID chunk.",
+    ]
