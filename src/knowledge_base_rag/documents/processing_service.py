@@ -210,6 +210,14 @@ class DocumentProcessingService:
 
             await self.session.commit()
 
+        except asyncio.CancelledError:
+            try:
+                await self.session.rollback()
+            except Exception:
+                logger.exception(
+                    "Failed to rollback after document failure state cancellation."
+                )
+            raise
         except Exception:
             await self.session.rollback()
             logger.exception("Failed to persist document processing failure state.")

@@ -644,6 +644,30 @@ async def test_process_document_preserves_original_error_on_failed_commit(
 
 
 @pytest.mark.asyncio
+async def test_process_document_propagates_cancelled_failure_state_commit(
+    service: DocumentProcessingService,
+    session: AsyncMock,
+    storage: AsyncMock,
+    document: Document,
+) -> None:
+    storage.read.side_effect = OSError("Original storage error")
+
+    session.commit.side_effect = [
+        None,
+        asyncio.CancelledError,
+    ]
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.process_document(document.id)
+
+    assert document.status == "failed"
+    assert document.error_message == STORAGE_READ_FAILED_MESSAGE
+
+    assert session.commit.await_count == 2
+    assert session.rollback.await_count == 2
+
+
+@pytest.mark.asyncio
 async def test_process_document_stops_when_initial_commit_fails(
     service: DocumentProcessingService,
     session: AsyncMock,
