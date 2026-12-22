@@ -176,6 +176,14 @@ class ConversationService:
         try:
             await self.session.delete(association)
             await self.session.commit()
+        except asyncio.CancelledError:
+            try:
+                await self.session.rollback()
+            except asyncio.CancelledError:
+                pass
+            except Exception:
+                pass
+            raise
         except Exception:
             await self.session.rollback()
             raise

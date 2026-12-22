@@ -369,6 +369,64 @@ async def test_attach_document_preserves_cancellation_when_rollback_is_cancelled
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("stage", ["delete", "commit"])
+async def test_detach_document_propagates_cancellation(
+    service: ConversationService,
+    session: AsyncMock,
+    conversation: Conversation,
+    stage: str,
+) -> None:
+    association = ConversationDocument(
+        conversation_id=conversation.id,
+        document_id=uuid4(),
+        created_at=datetime.now(UTC),
+    )
+    session.scalar.return_value = association
+
+    if stage == "delete":
+        session.delete.side_effect = asyncio.CancelledError
+    else:
+        session.commit.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.detach_document(
+            conversation.id,
+            association.document_id,
+        )
+
+    if stage == "delete":
+        session.commit.assert_not_awaited()
+    else:
+        session.commit.assert_awaited_once()
+
+    session.rollback.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_detach_document_preserves_cancellation_when_rollback_is_cancelled(
+    service: ConversationService,
+    session: AsyncMock,
+    conversation: Conversation,
+) -> None:
+    association = ConversationDocument(
+        conversation_id=conversation.id,
+        document_id=uuid4(),
+        created_at=datetime.now(UTC),
+    )
+    session.scalar.return_value = association
+    session.commit.side_effect = asyncio.CancelledError
+    session.rollback.side_effect = asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.detach_document(
+            conversation.id,
+            association.document_id,
+        )
+
+    session.rollback.assert_awaited_once()
+
+
+@pytest.mark.asyncio
 async def test_attach_document_returns_existing_result(
     service: ConversationService,
     session: AsyncMock,
