@@ -619,3 +619,20 @@ async def test_conversation_answer_retrieves_only_attached_ready_documents(
     assert "Other conversation content." not in generation_provider.prompt
     assert "Unattached document content." not in generation_provider.prompt
     assert "Processing document content." not in generation_provider.prompt
+
+
+@pytest.mark.asyncio
+async def test_message_with_nonexistent_conversation_is_rejected(
+    db_session: AsyncSession,
+) -> None:
+    message = Message(
+        conversation_id=uuid.uuid4(),
+        role="user",
+        content="This message references a nonexistent conversation.",
+    )
+    db_session.add(message)
+
+    with pytest.raises(IntegrityError):
+        await db_session.flush()
+
+    await db_session.rollback()
