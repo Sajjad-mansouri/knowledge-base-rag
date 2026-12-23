@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "A document-based Retrieval-Augmented Generation API built with FastAPI."
 readme = "README.md"
 authors = [
-    { name = "", email = "" }
+    { name = "Sajjad Mansouri"}
 ]
 requires-python = ">=3.11"
 dependencies = [
