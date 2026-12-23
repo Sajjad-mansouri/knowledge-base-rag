@@ -596,4 +596,4 @@ The current implementation uses:
 
 ## License
 
-License information will be added when the project is ready for publication.
+No license has been specified. All rights are reserved by the author.
