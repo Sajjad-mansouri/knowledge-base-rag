@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: knowledge_base_test
+          POSTGRES_USER: rag_user
+          POSTGRES_PASSWORD: ci-test-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rag_user -d knowledge_base_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+          --health-start-period 10s
+
+    env:
+      ENVIRONMENT: testing
+      DATABASE_HOST: 127.0.0.1
+      DATABASE_PORT: 5432
+      DATABASE_NAME: knowledge_base_test
+      DATABASE_USER: rag_user
+      DATABASE_PASSWORD: ci-test-password
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.11
+
+      - name: Install dependencies
+        run: uv sync --locked --all-groups
+
+      - name: Create integration test environment
+        run: |
+          cat > .env.test <<'EOF'
+          ENVIRONMENT=testing
+          DATABASE_HOST=127.0.0.1
+          DATABASE_PORT=5432
+          DATABASE_NAME=knowledge_base_test
+          DATABASE_USER=rag_user
+          DATABASE_PASSWORD=ci-test-password
+          EOF
+
+      - name: Run database migrations
+        run: uv run alembic upgrade head
+
+      - name: Run Ruff lint
+        run: uv run ruff check .
+
+      - name: Check Ruff formatting
+        run: uv run ruff format --check .
+
+      - name: Run tests
+        run: uv run pytest -v
+
+      - name: Check Alembic migrations
+        run: uv run alembic check
