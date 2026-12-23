@@ -7,6 +7,7 @@ from knowledge_base_rag.core.config import Settings
 
 
 def test_settings_use_default_values(monkeypatch) -> None:
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
     monkeypatch.setenv("DATABASE_PASSWORD", "test-password")
     monkeypatch.delenv("DATABASE_NAME", raising=False)
     monkeypatch.delenv("GEMINI_GENERATION_MODEL", raising=False)
